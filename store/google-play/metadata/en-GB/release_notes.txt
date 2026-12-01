@@ -1,1 +1,1 @@
-0.10.0: Try Parakeet Ultra for local speech recognition. Existing users keep their current model, history and recordings. In Models, choose Parakeet Ultra → Download and use; switching happens after it is verified and ready. Compare it with the original on the same saved audio.
+0.10.1: Fixes the floating shortcut crash when moving between screen edges. The shortcut docks to the nearest side and remembers its height. Pausing now requires a downward drag released over the visible Pause target; sideways and cancelled drags do not pause or start recording.

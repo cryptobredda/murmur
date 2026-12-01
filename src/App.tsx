@@ -2491,7 +2491,8 @@ function App() {
                     <h3>Floating microphone</h3>
                     <p>
                       Show the Murmur button when a text field is focused. Drag
-                      it to the bottom centre to pause it for ten minutes.
+                      it to either side to save its position. To pause for ten
+                      minutes, drag down and release over the Pause target.
                     </p>
                   </div>
                   <Toggle
@@ -2653,7 +2654,7 @@ function App() {
                     </strong>
                     <p>
                       {native
-                        ? "The floating control works with your current keyboard. Tap to start, tap again to finish, or use Cancel. Your words return to the active field, or to the clipboard if it is unavailable. Drag to save its position, or drop it at the bottom centre to pause for ten minutes."
+                        ? "The floating control works with your current keyboard. Tap to start, tap again to finish, or use Cancel. Your words return to the active field, or to the clipboard if it is unavailable. Drag to either side to save its position. Drag down and release over the Pause target to pause for ten minutes."
                         : "The browser inserts into Murmur’s fields and can copy to your clipboard. The Android APK adds automatic floating dictation across apps."}
                     </p>
                   </div>
