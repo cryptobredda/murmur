@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.1 — floating shortcut repair
+
+- Fix the crash when a drag crosses the screen midpoint: keep the microphone and cancel button attached instead of rebuilding their parent during touch dispatch.
+- Dock releases to the nearest screen edge, preserve their height and keep expanded controls within the screen while dragging.
+- Pause only after a deliberate downward drag released inside the visible pause card. Cancelled gestures cannot resume, pause or turn into taps.
+- Add Android device regressions using the production service, views and touch handlers, including repeated side changes and cancellation.
+
 ## 0.10.0 — Parakeet Ultra tester update
 
 - Recommend Parakeet Ultra INT8 for new installations, with a pinned 671 MB in-app download and the existing offline CPU/dictionary-guided recognition engine.

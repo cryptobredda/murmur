@@ -58,8 +58,10 @@ public final class MurmurAccessibilityService extends AccessibilityService {
     private long correctionUntil;
     private Runnable correctionTask;
     private float preferredX, preferredY;
+    private int preferredSide;
     private int anchorX, anchorY;
     private boolean pointerActive;
+    private OverlayTouch activeTouch;
     private final Runnable refreshTask = this::refresh;
     private final Runnable pulse = new Runnable() {
         @Override public void run() {
@@ -87,6 +89,7 @@ public final class MurmurAccessibilityService extends AccessibilityService {
         Point size = display(); float density = getResources().getDisplayMetrics().density;
         preferredX = preferences().getFloat("x_dp", (size.x-dp(68))/density);
         preferredY = preferences().getFloat("y_dp", (size.y*.45f)/density);
+        preferredSide = preferences().getInt("dock_side",0);
         engine = new BackgroundEngine(this);
         String recovery=preferences().getString("retry_audio_id",preferences().getString("active_audio_id",""));
         try {
@@ -185,23 +188,50 @@ public final class MurmurAccessibilityService extends AccessibilityService {
         mic.setOnClickListener(view -> { if (state.equals("listening")) finishCapture(); else if(state.equals("error")&&!retryAudioId.isEmpty())retrySaved();else if (!busy()) begin(); });
         cancel.setOnClickListener(view -> cancelSession());
         OverlayTouch touch = new OverlayTouch(ViewConfiguration.get(this).getScaledTouchSlop());
+        activeTouch=touch;
         mic.setOnTouchListener(new View.OnTouchListener() {
             int initialX, initialY;
+            private void move(float x,float y) {
+                Point size=display();
+                int extra=cancel.getVisibility()==View.GONE?0:dp(40);
+                anchorX=OverlayPlacement.clampExpanded(initialX+Math.round(touch.dx(x)),size.x,dp(48),extra,leftExpansion,dp(8));
+                anchorY=OverlayPlacement.clamp(initialY+Math.round(touch.dy(y)),size.y,dp(48),dp(24));
+                positionBubble();
+                float density=getResources().getDisplayMetrics().density;
+                if(OverlayPause.downward(touch.dx(x),touch.dy(y),density)) {
+                    showDropTarget();
+                    hoveringDrop=OverlayPause.inTarget(x,y,size.x,size.y,density);
+                    if(dropTarget!=null)dropTarget.setAlpha(hoveringDrop?1:.75f);
+                } else hideDropTarget();
+            }
             @Override public boolean onTouch(View view, MotionEvent event) {
                 switch(event.getActionMasked()) {
-                    case MotionEvent.ACTION_DOWN: pointerActive=true;touch.down(event.getRawX(),event.getRawY()); initialX=anchorX;initialY=anchorY;view.setPressed(true);return true;
+                    case MotionEvent.ACTION_DOWN: pointerActive=true;hideDropTarget();touch.down(event.getRawX(),event.getRawY());initialX=anchorX;initialY=anchorY;view.setPressed(true);return true;
                     case MotionEvent.ACTION_MOVE:
-                        if(touch.move(event.getRawX(),event.getRawY())) { Point size=display();anchorX=OverlayPlacement.clamp(initialX+Math.round(touch.dx(event.getRawX())),size.x,dp(48),dp(8));anchorY=OverlayPlacement.clamp(initialY+Math.round(touch.dy(event.getRawY())),size.y,dp(48),dp(24));positionBubble();showDropTarget();hoveringDrop=OverlayPause.inTarget(anchorX+dp(24),anchorY+dp(24),size.x,size.y,getResources().getDisplayMetrics().density);if(dropTarget!=null)dropTarget.setAlpha(hoveringDrop?1:.75f); }
+                        if(touch.move(event.getRawX(),event.getRawY()))move(event.getRawX(),event.getRawY());
                         return true;
                     case MotionEvent.ACTION_UP:
-                        pointerActive=false;view.setPressed(false);
-                        boolean pause=touch.dragged()&&hoveringDrop;hideDropTarget();
+                        if(!touch.active())return true;
+                        // The release can be outside the last MOVE, or be the first event
+                        // beyond touch slop. Re-evaluate position and pause intent here.
+                        boolean dragged=touch.move(event.getRawX(),event.getRawY());
+                        boolean tap=touch.tap(event.getRawX(),event.getRawY());
+                        if(dragged)move(event.getRawX(),event.getRawY());
+                        boolean pause=dragged&&dropTarget!=null&&hoveringDrop;
+                        // End the gesture before any layout/window changes can dispatch CANCEL.
+                        touch.cancel();pointerActive=false;view.setPressed(false);hideDropTarget();
                         if(pause)pauseForTenMinutes();
-                        else if(touch.tap(event.getRawX(),event.getRawY()))view.performClick();
-                        else if(touch.dragged()){float density=getResources().getDisplayMetrics().density;preferredX=anchorX/density;preferredY=anchorY/density;preferences().edit().putFloat("x_dp",preferredX).putFloat("y_dp",preferredY).apply();layoutBubble();}
+                        else if(dragged){
+                            float density=getResources().getDisplayMetrics().density;
+                            preferredSide=OverlayPlacement.side(anchorX,display().x,dp(48));
+                            preferredX=anchorX/density;preferredY=anchorY/density;
+                            preferences().edit().putInt("dock_side",preferredSide).putFloat("x_dp",preferredX).putFloat("y_dp",preferredY).apply();layoutBubble();
+                        } else if(tap)view.performClick();
                         return true;
-                    case MotionEvent.ACTION_CANCEL: pointerActive=false;touch.cancel();view.setPressed(false);hideDropTarget();layoutBubble();return true;
-                    case MotionEvent.ACTION_POINTER_DOWN: touch.cancel();hideDropTarget();return true;
+                    case MotionEvent.ACTION_CANCEL:
+                    case MotionEvent.ACTION_POINTER_DOWN:
+                        if(!touch.active())return true;
+                        touch.cancel();pointerActive=false;view.setPressed(false);hideDropTarget();layoutBubble();return true;
                     default:return true;
                 }
             }
@@ -211,18 +241,19 @@ public final class MurmurAccessibilityService extends AccessibilityService {
         position.gravity=Gravity.TOP|Gravity.LEFT;position.softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING;
         if(Build.VERSION.SDK_INT>=30)position.setFitInsetsTypes(0);
         Point size=display();float density=getResources().getDisplayMetrics().density;
-        anchorX=OverlayPlacement.restore(preferredX,density,size.x,dp(48),dp(8));anchorY=OverlayPlacement.restore(preferredY,density,size.y,dp(48),dp(24));
+        anchorX=OverlayPlacement.restoreDocked(preferredX,density,size.x,dp(48),dp(8),preferredSide);anchorY=OverlayPlacement.restore(preferredY,density,size.y,dp(48),dp(24));
         cancel.setVisibility(busy()||state.equals("error")?View.VISIBLE:View.GONE);bubble.setAlpha(OverlayPause.opacity(preferences().getFloat("opacity",1)));
-        // Build children before adding the window, so it never flashes at a default corner.
-        assemble();setWindowPosition();
+        // Children stay attached for the lifetime of this window. Reparenting a
+        // pressed mic dispatches CANCEL synchronously, including during ACTION_UP.
+        bubble.addView(mic,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        bubble.addView(cancel,new LinearLayout.LayoutParams(dp(40),dp(48)));
+        orientBubble();setWindowPosition();
         try{manager.addView(bubble,position);}catch(Exception ignored){bubble=null;}
     }
     private boolean leftExpansion;
-    private void assemble() {
-        bubble.removeAllViews();
+    private void orientBubble() {
         leftExpansion=anchorX>(display().x-dp(48))/2;
-        if(leftExpansion){bubble.addView(cancel,new LinearLayout.LayoutParams(dp(40),dp(48)));bubble.addView(mic,new LinearLayout.LayoutParams(dp(48),dp(48)));}
-        else{bubble.addView(mic,new LinearLayout.LayoutParams(dp(48),dp(48)));bubble.addView(cancel,new LinearLayout.LayoutParams(dp(40),dp(48)));}
+        bubble.setLayoutDirection(leftExpansion?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);
     }
     private void setWindowPosition() {
         if(busy()||RecordingService.sessionActive())position.flags|=WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
@@ -230,21 +261,22 @@ public final class MurmurAccessibilityService extends AccessibilityService {
         int extra=cancel.getVisibility()==View.GONE?0:dp(40);
         position.width=dp(48)+extra;position.x=anchorX-(leftExpansion?extra:0);position.y=anchorY;
     }
-    private void positionBubble() { if(!pointerActive&&leftExpansion!=(anchorX>(display().x-dp(48))/2))assemble();setWindowPosition();try{manager.updateViewLayout(bubble,position);}catch(Exception ignored){} }
+    private void positionBubble() { if(!pointerActive)orientBubble();setWindowPosition();try{manager.updateViewLayout(bubble,position);}catch(Exception ignored){} }
     private void layoutBubble() {
         if(pointerActive)return;
         Point size=display();float density=getResources().getDisplayMetrics().density;
-        anchorX=OverlayPlacement.restore(preferredX,density,size.x,dp(48),dp(8));anchorY=OverlayPlacement.restore(preferredY,density,size.y,dp(48),dp(24));
-        if(leftExpansion!=(anchorX>(size.x-dp(48))/2))assemble();positionBubble();
+        anchorX=OverlayPlacement.restoreDocked(preferredX,density,size.x,dp(48),dp(8),preferredSide);anchorY=OverlayPlacement.restore(preferredY,density,size.y,dp(48),dp(24));
+        positionBubble();
     }
-    private void hide() { if(bubble!=null){glyph.setVisible(false,false);try{manager.removeView(bubble);}catch(Exception ignored){}bubble=null;}hideDropTarget(); }
+    private void hide() { if(activeTouch!=null)activeTouch.cancel();pointerActive=false;if(bubble!=null){glyph.setVisible(false,false);try{manager.removeView(bubble);}catch(Exception ignored){}bubble=null;}hideDropTarget(); }
     private void showDropTarget() {
         if(dropTarget!=null)return;
-        TextView target=new TextView(this);target.setText("×\nPause 10 min");target.setTextColor(Color.WHITE);target.setTextSize(15);target.setGravity(Gravity.CENTER);
+        TextView target=new TextView(this);target.setText("Pause\n10 min");target.setTextColor(Color.WHITE);target.setTextSize(15);target.setGravity(Gravity.CENTER);
         target.setContentDescription("Drop here to pause the floating control for ten minutes");
         GradientDrawable background=new GradientDrawable();background.setColor(Color.rgb(36,98,83));background.setCornerRadius(dp(22));target.setBackground(background);
-        Point size=display();WindowManager.LayoutParams p=new WindowManager.LayoutParams(dp(112),dp(76),WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,android.graphics.PixelFormat.TRANSLUCENT);
-        p.gravity=Gravity.TOP|Gravity.LEFT;p.x=(size.x-dp(112))/2;p.y=size.y-dp(108);if(Build.VERSION.SDK_INT>=30)p.setFitInsetsTypes(0);
+        Point size=display();float density=getResources().getDisplayMetrics().density;
+        WindowManager.LayoutParams p=new WindowManager.LayoutParams(dp(OverlayPause.TARGET_WIDTH_DP),dp(OverlayPause.TARGET_HEIGHT_DP),WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,android.graphics.PixelFormat.TRANSLUCENT);
+        p.gravity=Gravity.TOP|Gravity.LEFT;p.x=OverlayPause.targetLeft(size.x,density);p.y=OverlayPause.targetTop(size.y,density);if(Build.VERSION.SDK_INT>=30)p.setFitInsetsTypes(0);
         try{manager.addView(target,p);dropTarget=target;}catch(Exception ignored){}
     }
     private void hideDropTarget(){if(dropTarget!=null){try{manager.removeView(dropTarget);}catch(Exception ignored){}dropTarget=null;}hoveringDrop=false;}

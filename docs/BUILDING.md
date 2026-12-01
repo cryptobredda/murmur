@@ -26,9 +26,18 @@ On Windows, use `gradlew.bat`. Gradle 8.11.1 is pinned with a distribution check
 
 SDK command-line package names: `platforms;android-36`, `build-tools;36.0.0`, `ndk;28.2.13676358`, `cmake;3.31.6`.
 
-Output: `android/app/build/outputs/apk/debug/app-debug.apk`. The package is `app.murmur.mobile`, currently version `0.10.0-test` (source version code 10, target API 36). The publishing agent must use a version code higher than every existing Play upload; see [ULTRA-UPDATE.md](ULTRA-UPDATE.md). It targets ARM64 phones; x86 emulators cannot run its native inference libraries.
+Output: `android/app/build/outputs/apk/debug/app-debug.apk`. The package is `app.murmur.mobile`, currently version `0.10.1-test` (source version code 11, target API 36). The publishing agent must use a version code higher than every existing Play upload; see [ULTRA-UPDATE.md](ULTRA-UPDATE.md). It targets ARM64 phones; x86 emulators cannot run its native inference libraries.
 
 ## Install
+
+To run native regressions on a connected ARM64 Android device:
+
+```sh
+cd android
+./gradlew connectedDebugAndroidTest
+```
+
+This includes the pure Java tests and `OverlayDragIntegrationTest`. The drag test uses the production service, button views, touch dispatch and WindowManager in an empty debug Activity. Only the window type/token is substituted with an application panel, so it needs no Accessibility permission or personal text fields. It covers 24 alternating side changes, sideways release over the pause area, deliberate pause, release outside the target, cancellation, tapping and expanded controls. The test Activity is excluded from release builds. Device runs are additional to the Linux CI unit tests/lint; they do not establish Samsung-specific behavior or model accuracy.
 
 ```sh
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
