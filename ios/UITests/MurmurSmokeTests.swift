@@ -18,6 +18,21 @@ final class MurmurSmokeTests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", phrase)).firstMatch
     }
 
+    @MainActor private func setFillerSwitch(_ row: XCUIElement, value expected: String) {
+        // On iOS 26 SwiftUI exposes the entire labeled row as a switch.
+        // Its center (verified XCTest x=220,y=496) missed the actual control.
+        let child = row.switches.firstMatch
+        if child.exists && child.isHittable && child.frame.width < row.frame.width {
+            child.tap()
+        } else {
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
+        }
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected),
+                                                object: row)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 10), .completed)
+        XCTAssertEqual(row.value as? String, expected)
+    }
+
     @MainActor func testPreviewJournalAndSettings() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -67,14 +82,12 @@ final class MurmurSmokeTests: XCTestCase {
         XCTAssertTrue(filler.waitForExistence(timeout: 10))
         XCTAssertEqual(filler.value as? String, "1")
         capture("05-settings")
-        filler.tap()
-        XCTAssertEqual(filler.value as? String, "0")
+        setFillerSwitch(filler, value: "0")
         app.terminate()
         app.launch()
         tab(app, "Settings")
         XCTAssertTrue(filler.waitForExistence(timeout: 10))
         XCTAssertEqual(filler.value as? String, "0", "Local setting must survive restart")
-        filler.tap()
-        XCTAssertEqual(filler.value as? String, "1")
+        setFillerSwitch(filler, value: "1")
     }
 }

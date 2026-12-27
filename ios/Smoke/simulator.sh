@@ -54,6 +54,20 @@ tail -n 100 "$OUT/simulator-test.log"
 if test -d "$OUT/smoke.xcresult"; then
   xcrun xcresulttool export attachments --path "$OUT/smoke.xcresult" --output-path "$OUT/attachments" || echo 'Attachment export failed; xcresult retained.'
 fi
+# Capture only a narrow factual state summary from the disposable synthetic
+# journal even on test failure, so a UI assertion can be compared to disk.
+DATA="$(xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" data)"
+JOURNAL="$DATA/Library/Application Support/Murmur/journal.json"
+python3 - "$JOURNAL" "$OUT/final-journal-state.json" <<'PY'
+import json,sys
+data=json.load(open(sys.argv[1]))
+entries={x["id"]:x for x in data["entries"]}
+summary={"removeFillers":data["preferences"]["removeFillers"],
+         "interruptedFixtureStatus":entries["33333333-3333-4333-8333-333333333333"]["status"],
+         "originalTranscriptPreserved":entries["11111111-1111-4111-8111-111111111111"]["text"].startswith("Prepare the release notes")}
+with open(sys.argv[2],"w") as f: json.dump(summary,f,indent=2)
+print("Synthetic journal final state:",summary)
+PY
 if ((status != 0)); then exit "$status"; fi
 python3 - "$JOURNAL" <<'PY'
 import json,sys
