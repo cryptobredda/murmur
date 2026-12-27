@@ -43,9 +43,22 @@ final class MurmurSmokeTests: XCTestCase {
         search.tap()
         search.typeText("zz_no_matching_recording")
         XCTAssertTrue(matchingText(app, "Nothing here yet").waitForExistence(timeout: 10))
-        if app.buttons["Cancel"].exists { app.buttons["Cancel"].tap() }
+        let close = app.navigationBars["History"].buttons["Close"]
+        let cancel = app.navigationBars["History"].buttons["Cancel"]
+        if close.exists {
+            close.tap()
+        } else if cancel.exists {
+            cancel.tap()
+        } else {
+            XCTFail("Cannot dismiss the search keyboard")
+        }
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
+                                                  object: app.keyboards.firstMatch)
+        XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 10), .completed)
+        XCTAssertTrue(fixture.waitForExistence(timeout: 10), "Dismissing search restores history")
 
         tab(app, "Dictionary")
+        XCTAssertTrue(app.navigationBars["Dictionary"].waitForExistence(timeout: 10))
         XCTAssertTrue(matchingText(app, "Project notes").waitForExistence(timeout: 10))
         capture("04-dictionary")
 

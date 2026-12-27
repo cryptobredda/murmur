@@ -49,11 +49,11 @@ struct DictateView:View {
                         }
                     }.frame(height:64).accessibilityHidden(true)
                     Text(store.phase).font(.headline)
-                    Text(store.recording ? String(format:"%02d:%02d",Int(store.elapsed)/60,Int(store.elapsed)%60) : (store.processing ? store.progressText:"Tap to record a thought")).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                    Text(store.recording ? String(format:"%02d:%02d",Int(store.elapsed)/60,Int(store.elapsed)%60) : (store.processing ? store.progressText:"Tap to record a thought")).font(.subheadline.monospacedDigit()).foregroundStyle(ink.opacity(0.85))
                     if store.recording {
-                        Button {store.finish()} label:{Label("Finish dictation",systemImage:"stop.fill").font(.headline).frame(maxWidth:.infinity).padding(12)}.buttonStyle(.borderedProminent)
+                        Button {store.finish()} label:{Label("Finish dictation",systemImage:"stop.fill").font(.headline).foregroundStyle(.white).frame(maxWidth:.infinity).padding(12)}.buttonStyle(.borderedProminent)
                     } else if !store.busy {
-                        Button {store.begin()} label:{Label("Start dictating",systemImage:"mic.fill").font(.headline).frame(maxWidth:.infinity).padding(12)}.buttonStyle(.borderedProminent).disabled(!store.storageReady)
+                        Button {store.begin()} label:{Label("Start dictating",systemImage:"mic.fill").font(.headline).foregroundStyle(.white).frame(maxWidth:.infinity).padding(12)}.buttonStyle(.borderedProminent).disabled(!store.storageReady)
                     } else { ProgressView().accessibilityLabel("Processing") }
                     if store.busy {Button("Cancel and retain saved audio",role:.cancel){store.cancel()}.font(.subheadline)}
                 }.frame(maxWidth:.infinity).padding(22).background(mist,in:RoundedRectangle(cornerRadius:28)).foregroundStyle(ink)
