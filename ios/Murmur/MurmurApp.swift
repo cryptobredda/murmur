@@ -104,23 +104,65 @@ struct HistoryView:View {
     @ObservedObject var store:MurmurStore
     @State private var query=""
     @State private var starred=false
+
     var filtered:[Dictation]{
-        store.journal.entries.filter{(!starred || $0.favourite) && (query.isEmpty || $0.text.localizedCaseInsensitiveContains(query) || $0.raw.localizedCaseInsensitiveContains(query) || $0.note.localizedCaseInsensitiveContains(query))}
+        store.journal.entries.filter{ item in
+            guard !starred || item.favourite else { return false }
+            if query.isEmpty { return true }
+            return item.text.localizedCaseInsensitiveContains(query)
+                || item.raw.localizedCaseInsensitiveContains(query)
+                || item.note.localizedCaseInsensitiveContains(query)
+        }
     }
+
     var body:some View {
         List {
             Section {Toggle("Favourites only",isOn:$starred)}
-            if filtered.isEmpty {ContentUnavailableView("Nothing here yet",systemImage:"waveform",description:Text("Record a dictation to begin."))}
-            ForEach(filtered){item in
-                NavigationLink {DetailView(store:store,id:item.id)} label:{
-                    VStack(alignment:.leading,spacing:6){
-                        Text(item.title).lineLimit(2).font(.headline)
-                        Text(item.created.formatted(date:.abbreviated,time:.shortened)+" · "+item.locale+" · "+String(Int(item.duration))+"s").font(.caption).foregroundStyle(.secondary)
-                        if item.status != .complete {Text(item.note).font(.caption).foregroundStyle(clay)}
-                    }
-                }.swipeActions(edge:.trailing,allowsFullSwipe:false){Button(role:.destructive){store.delete(item.id)}label:{Label("Delete",systemImage:"trash")}.disabled(store.activeID==item.id);Button{store.favourite(item.id)}label:{Label("Favourite",systemImage:"star")}.tint(leaf)}
+            if filtered.isEmpty {
+                ContentUnavailableView("Nothing here yet",systemImage:"waveform",description:Text("Record a dictation to begin."))
+            }
+            ForEach(filtered){ item in
+                HistoryRow(store:store,item:item)
             }
         }.navigationTitle("History").searchable(text:$query)
+    }
+}
+private struct HistoryRow:View {
+    @ObservedObject var store:MurmurStore
+    let item:Dictation
+
+    private var metadata:String {
+        let dateText:String = item.created.formatted(date:.abbreviated,time:.shortened)
+        let durationText:String = String(Int(item.duration)) + "s"
+        return [dateText,item.locale,durationText].joined(separator:" · ")
+    }
+
+    var body:some View {
+        NavigationLink {
+            DetailView(store:store,id:item.id)
+        } label:{
+            VStack(alignment:.leading,spacing:6) {
+                Text(item.title).lineLimit(2).font(.headline)
+                Text(metadata).font(.caption).foregroundStyle(.secondary)
+                if item.status != .complete {
+                    Text(item.note).font(.caption).foregroundStyle(clay)
+                }
+            }
+        }
+        .swipeActions(edge:.trailing,allowsFullSwipe:false) {
+            Button(role:.destructive) {
+                store.delete(item.id)
+            } label:{
+                Label("Delete",systemImage:"trash")
+            }
+            .disabled(store.activeID==item.id)
+            Button {
+                store.favourite(item.id)
+            } label:{
+                Label("Favourite",systemImage:"star")
+            }
+            .tint(leaf)
+        }
     }
 }
 struct DetailView:View {
