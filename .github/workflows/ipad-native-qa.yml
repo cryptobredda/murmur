@@ -1,0 +1,43 @@
+name: Murmur iPad 13-inch native QA
+on:
+  push:
+    branches: [qa/ipad-13-20261227]
+    paths: [ios/UITests/MurmurTabletSmokeTests.swift, ios/Smoke/ipad-simulator.sh, .github/workflows/ipad-native-qa.yml]
+permissions:
+  contents: read
+concurrency:
+  group: murmur-ipad-13-qa
+  cancel-in-progress: false
+jobs:
+  ipad:
+    if: github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Verify exact release product source and toolchain
+        shell: bash
+        run: |
+          # Only QA scripts differ from iPhone-tested release.
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
+          cd ios
+          xcodegen generate
+      - name: Real native iPad 13-inch simulator layout smoke
+        working-directory: ios
+        run: bash Smoke/ipad-simulator.sh
+      - name: Preserve authentic iPad screenshot evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: murmur-ipad-13-native-qa
+          path: |
+            ios/ipad-smoke-output/*.json
+            ios/ipad-smoke-output/*.png
+            ios/ipad-smoke-output/*.log
+            ios/ipad-smoke-output/attachments/*.png
+            ios/ipad-smoke-output/attachments/*.txt
+            ios/ipad-smoke-output/attachments/manifest.json
+          retention-days: 7
+          if-no-files-found: warn
