@@ -2,7 +2,7 @@
 
 **Developer: Zyralabs · Support/privacy: info@zyralabs.xyz**
 
-Android is prepared as a release candidate. The maintainer owns signing, physical-device acceptance testing, Play Console declarations and publication. The iOS app is deferred; its folder contains brand assets and copy drafts, not an upload-ready iOS release.
+Android is prepared as a release candidate. The maintainer owns signing, physical-device acceptance testing, Play Console declarations and publication. A native iOS candidate exists in ../ios; it still needs an actual signed build and device validation. The Apple drafts remain brand assets and copy drafts, not an upload-ready release.
 
 ## Google Play
 
@@ -16,7 +16,7 @@ The app targets **API 36**, as required for new submissions from 31 August 2026.
 
 ## Apple App Store — deferred
 
-`apple/drafts/` contains an opaque 1024×1024 brand icon, platform-neutral artwork/copy and an explicit deferred-release note. It does not contain fabricated iPhone screenshots, an IPA or an Xcode app. Real App Store screenshots, platform permissions, privacy labels, model/runtime licensing, signing and physical-device validation follow the future iOS implementation. iOS does not provide Android's cross-app Accessibility overlay API.
+`apple/drafts/` contains an opaque 1024×1024 brand icon, platform-neutral artwork/copy and an explicit deferred-release note. It does not contain fabricated iPhone screenshots or an IPA. See the native SwiftUI implementation and XcodeGen project in [../ios](../ios/README.md). Physical-device validation, real screenshots, signing, accurate privacy labels and verified App Store identity are still needed. iOS does not provide Android's cross-app Accessibility overlay API.
 
 ## Regenerate and validate
 

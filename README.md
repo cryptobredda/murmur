@@ -23,7 +23,7 @@ Murmur is a free, independent alternative to subscription voice typing tools suc
 
 **No Murmur account. No subscription. No local word quota.** Local dictation works offline after the models download. Optional cloud providers use your credentials and may charge for usage.
 
-**Status:** Android tester update, `0.10.0`, by **Zyralabs**. Parakeet Ultra is recommended for new installations. Existing users keep their chosen model until they download and use another. [Ultra changes and publishing handoff](docs/ULTRA-UPDATE.md) · [Build from source](docs/BUILDING.md) · [Play Store pack](store/README.md). Prebuilt APKs appear on [Releases](https://github.com/cryptobredda/murmur/releases) when the maintainer publishes them. The iOS app remains deferred.
+**Status:** Android tester update, `0.10.0`, by **Zyralabs**. Parakeet Ultra is recommended for new installations. Existing users keep their chosen model until they download and use another. [Ultra changes and publishing handoff](docs/ULTRA-UPDATE.md) · [Build from source](docs/BUILDING.md) · [Play Store pack](store/README.md). Prebuilt APKs appear on [Releases](https://github.com/cryptobredda/murmur/releases) when the maintainer publishes them. An initial [native iOS candidate](ios/README.md) is under validation; not yet available on the App Store.
 
 ## Take a look
 
@@ -152,7 +152,7 @@ Device reports, language feedback, docs, and focused contributions are welcome. 
 
 **Will it appear in every app?** Accessibility and window security vary. Password fields, protected screens, and editors that do not expose input may prevent the overlay or insertion. You can dictate in Murmur and copy your text.
 
-**Is there an iPhone app?** This implementation is Android only. No iOS/App Store build is available yet.
+**Is there an iPhone app?** The separate [native iOS candidate](ios/README.md) offers in-app dictation and history, not the Android overlay. It requires a verified Mac build, physical iPhone test and signed App Store release; no iOS store build is available yet.
 
 **Is Murmur affiliated with Wispr Flow?** No. It is an independent project with its own branding and implementation.
 
