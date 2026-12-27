@@ -1,0 +1,30 @@
+# Murmur for iPhone — first native release candidate
+
+This is a real SwiftUI/AVFoundation/Speech implementation, not a wrapped Android preview. The iPhone workflow is deliberately different because iOS does not supply the Android accessibility overlay or permit microphone access from a custom keyboard.
+
+- Dictate in Murmur, stop, transcribe on-device, edit, explicitly copy or use the system Share Sheet.
+- Original PCM WAV and private journal saved before recognition. Failed/cancelled/interrupted recognition can be retried from History; ordinary playback, explicit WAV sharing, favourite/edit/delete, raw text and Apple voice readback.
+- Searchable History; local vocabulary and snippet replacement, on-device contextual hints, natural/polished/verbatim and English spoken punctuation.
+- Apple Speech only when on-device recognition is supported and available. The request requires on-device recognition. No fallback to server APIs. There is no Murmur account, subscription, analytics or advertising.
+- Recordings stop on background/interruption, with audio retained. Long recordings up to 30 minutes are split into consecutive 45-second recognition requests; a word at the boundary may be split. Recognition limits, model availability and accuracy vary by language/device. No claim of Parakeet parity.
+- Android-specific overlay/background listening, Parakeet/Qwen model downloads, optional cloud credentials/writing, encrypted WebDAV sync and automatic cross-app correction learning are NOT implemented on iOS. The iOS app does not have a custom keyboard or change other apps' text.
+
+## Build
+
+Use Xcode 26+ and XcodeGen 2.40+ on macOS (the existing Windows PC is upload control, not an iOS compiler).
+
+```sh
+swift test --package-path ios/Core
+cd ios
+xcodegen generate
+xcodebuild -project Murmur.xcodeproj -scheme Murmur -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+```
+
+Open the generated project on a Mac to test on a real iPhone. The project uses a provisional bundle ID `app.murmur.mobile` (same as Android reverse DNS). Match the intended Apple account's registered app ID before signing; no existing Murmur record was verified. Do not create a duplicate. Select the actual developer team and existing distribution signing assets, confirm minimum OS, version and App Store record. Do not register/alter credentials or upload an unsigned build. A clean compile is not a signed IPA, device test or submission.
+
+## Release acceptance, not yet confirmed
+- Actual iPhone: grant microphone/speech, test on-device English, another supported locale, unavailable locale and denied speech/mic. Airplane mode after Apple's speech assets available; verify no network transcription. Record with no credentials, finish, edit/copy to Notes, then play/export original WAV. Verify no microphone capture after leaving app.
+- Record and reprocess failure/cancel/interruption, restart app and preserve audio, verify >45s segments and speech spanning boundaries. Test read-aloud, search, favourite, local vocabulary, delete and system share sheet.
+- Capture actual iPhone and iPad screenshots if both are submitted, verify accessibility/Dynamic Type and dark appearance, test on a minimum supported physical device; never reuse Android concept images.
+- Confirm Apple privacy labels against actual implementation and OS permission behavior. Validate the included privacy manifest/Xcode report. Review [iOS privacy policy](../store/apple/privacy-policy.md) before providing public privacy URL.
+- App Store review listing and support route after genuine device validation. No auto-publishing from CI.

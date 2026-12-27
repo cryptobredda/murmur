@@ -1,0 +1,27 @@
+import XCTest
+@testable import MurmurCore
+final class CoreTests: XCTestCase {
+    func testProtectedReplacementAndLiteralDollar() {
+        let values = [Vocabulary(spoken: "project cost", replacement: "$40, um", snippet: true)]
+        XCTAssertEqual(Cleaner.format("um project cost new line thanks", preferences: Preferences(), vocabulary: values), "$40, um\nthanks")
+    }
+    func testWholeWordAndLongest() {
+        let values = [Vocabulary(spoken: "cat", replacement: "dog"), Vocabulary(spoken: "cat food", replacement: "kibble")]
+        XCTAssertEqual(Cleaner.format("cat food and category", preferences: Preferences(), vocabulary: values), "kibble and category")
+    }
+    func testVerbatim() {
+        var prefs = Preferences(); prefs.style = .verbatim
+        XCTAssertEqual(Cleaner.format(" um new line ", preferences:prefs, vocabulary:[]), "um new line")
+    }
+    func testLocaleAndFormatting() {
+        var prefs = Preferences(); prefs.locale = "fr-FR"; prefs.style = .polished
+        XCTAssertEqual(Cleaner.format("bonjour comma", preferences:prefs, vocabulary:[]), "Bonjour comma.")
+    }
+    func testJournalRecoveryAndRoundTrip() throws {
+        var journal = Journal(entries:[Dictation(locale:"en-GB"), Dictation(locale:"en-GB", status:.processing), Dictation(locale:"en-GB",text:"Keep me",status:.complete)])
+        journal.recover()
+        XCTAssertEqual(journal.entries.map(\.status), [.saved,.saved,.complete])
+        XCTAssertEqual(journal.entries.last?.text, "Keep me")
+        XCTAssertEqual(try JSONDecoder().decode(Journal.self, from:JSONEncoder().encode(journal)), journal)
+    }
+}

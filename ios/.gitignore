@@ -1,0 +1,6 @@
+/Core/.build/
+/Murmur.xcodeproj/
+/Murmur/Info.plist
+/DerivedData/
+*.ipa
+*.xcarchive

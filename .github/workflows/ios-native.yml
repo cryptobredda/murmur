@@ -1,0 +1,33 @@
+name: iOS native source check
+on:
+  push:
+    branches: [release/ios-native-and-review]
+    paths: [ios/**, .github/workflows/ios-native.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-native-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unsigned:
+    # Standard public-repository runner only; no signing, paid runner or secrets.
+    if: github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Check toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+      - name: Test core and journal recovery
+        run: swift test --package-path ios/Core
+      - name: Generate Xcode project
+        run: |
+          if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
+          cd ios
+          xcodegen generate
+      - name: Build native iPhone application, unsigned
+        working-directory: ios
+        run: xcodebuild -project Murmur.xcodeproj -scheme Murmur -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
