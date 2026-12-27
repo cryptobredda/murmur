@@ -31,3 +31,14 @@ jobs:
       - name: Build native iPhone application, unsigned
         working-directory: ios
         run: xcodebuild -project Murmur.xcodeproj -scheme Murmur -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Smoke test on large-screen disposable iPhone simulator
+        working-directory: ios
+        run: bash Smoke/simulator.sh
+      - name: Upload authentic simulator QA evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: murmur-ios-simulator-qa
+          path: ios/smoke-output
+          if-no-files-found: warn
+          retention-days: 7

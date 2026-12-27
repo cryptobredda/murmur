@@ -28,3 +28,16 @@ Open the generated project on a Mac to test on a real iPhone. The project uses a
 - Capture actual iPhone and iPad screenshots if both are submitted, verify accessibility/Dynamic Type and dark appearance, test on a minimum supported physical device; never reuse Android concept images.
 - Confirm Apple privacy labels against actual implementation and OS permission behavior. Validate the included privacy manifest/Xcode report. Review [iOS privacy policy](../store/apple/privacy-policy.md) before providing public privacy URL.
 - App Store review listing and support route after genuine device validation. No auto-publishing from CI.
+
+## Automated simulator evidence
+
+The standard public macOS CI runner builds the actual native app and runs a disposable
+iPhone simulator smoke test. The test first checks an empty fresh journal, then seeds
+the explicitly fictional `Smoke/fictional-journal.json` into that simulator only.
+It exercises history/search, transcript display, dictionary, settings and local
+persistence across restarts, and checks the recovery flag after a simulated
+interruption. Screenshots are actual SwiftUI views, not renders or evidence of speech
+recognition. The fixture contains no audio or private data; neither microphone nor
+on-device recognition is exercised. Actual device microphone, model availability,
+speech accuracy, recording retention and App Store signing still need separate
+validation. Never seed a journal on an existing user's device.
