@@ -1,0 +1,17 @@
+{
+  "cli": {
+    "version": ">=28.5.0",
+    "appVersionSource": "local",
+    "requireCommit": true
+  },
+  "build": {
+    "production": {
+      "distribution": "store",
+      "ios": {
+        "image": "macos-tahoe-26.5-xcode-26.6",
+        "buildConfiguration": "Release",
+        "credentialsSource": "remote"
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "Murmur",
+    "slug": "murmur-ios",
+    "owner": "cryptobredda",
+    "version": "1.0.0",
+    "platforms": [
+      "ios"
+    ],
+    "ios": {
+      "bundleIdentifier": "xyz.zyralabs.murmur",
+      "buildNumber": "1",
+      "supportsTablet": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "f9c5755a-6c39-4f39-8ec0-06592826902c"
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+name: Murmur native iOS store candidate
+# Manual invocation only, after user-authorized app-specific credentials exist.
+jobs:
+  build_ios:
+    type: build
+    image: macos-tahoe-26.5-xcode-26.6
+    params:
+      platform: ios
+      builder: xcode
+      distribution: store
+      app_identifier: xyz.zyralabs.murmur
+      project_directory: ios
+      xcode_project_file: Murmur.xcodeproj
+      xcode_scheme: Murmur
+      xcode_configuration: Release
+    hooks:
+      after_checkout:
+        - name: Verify Xcode, test journal and generate native project
+          run: |
+            xcodebuild -version
+            XCODE_MAJOR="$(xcodebuild -version | head -1 | cut -d" " -f2 | cut -d. -f1)"
+            test "$XCODE_MAJOR" -ge 26
+            test "$XCODE_MAJOR" -lt 27
+            swift test --package-path ios/Core
+            if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
+            cd ios
+            xcodegen generate
+            xcodebuild -project Murmur.xcodeproj -scheme Murmur -showBuildSettings -configuration Release | grep -F "PRODUCT_BUNDLE_IDENTIFIER = xyz.zyralabs.murmur"

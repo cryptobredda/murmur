@@ -24,7 +24,7 @@ echo "Selected $UDID: $MODEL_RUNTIME"
 xcrun simctl boot "$UDID" || xcrun simctl list devices | grep -F "$UDID" | grep -F '(Booted)'
 xcrun simctl bootstatus "$UDID" -b
 xcrun simctl ui "$UDID" appearance light
-xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100
+xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState discharging --batteryLevel 100 || echo "Optional status bar override unavailable; continue authentic runtime QA."
 xcodebuild -project Murmur.xcodeproj -scheme Murmur -configuration Debug -sdk iphonesimulator -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DERIVED" -parallel-testing-enabled NO build-for-testing > "$OUT/simulator-build.log" 2>&1 || { tail -n 100 "$OUT/simulator-build.log"; exit 1; }
 APP="$DERIVED/Build/Products/Debug-iphonesimulator/Murmur.app"
 test -d "$APP"

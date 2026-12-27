@@ -41,3 +41,29 @@ recognition. The fixture contains no audio or private data; neither microphone n
 on-device recognition is exercised. Actual device microphone, model availability,
 speech accuracy, recording retention and App Store signing still need separate
 validation. Never seed a journal on an existing user's device.
+
+## Hosted native store build (manual, no automatic upload)
+
+Dedicated Expo project: [@cryptobredda/murmur-ios](https://expo.dev/accounts/cryptobredda/projects/murmur-ios).
+Use the official native Xcode builder, not `expo prebuild` or the generic Expo
+managed-app build. It generates the XcodeGen project after checkout and pins Xcode
+26.6. The separate build configuration is intentionally manual and does not submit
+or publish anything. Recheck the free usage/concurrency before invoking it.
+
+Prepare app-specific App Store distribution credentials in the [Murmur Expo credentials
+page](https://expo.dev/accounts/cryptobredda/projects/murmur-ios/credentials): a valid
+distribution certificate with private key (`.p12`) for the intended Apple team and
+an App Store provisioning profile for `xyz.zyralabs.murmur` signed by that
+certificate. Do not reuse another app's provisioning profile, disclose credentials,
+or create/revoke signing assets without coordination. Apple sign-in and an authorized
+App Store Connect record may require the owner's secure intervention.
+Official guidance: https://docs.expo.dev/eas/workflows/pre-packaged-jobs/#ios-signing-credentials
+
+Once the actual signing assets and release approvals are confirmed, run from the
+clean, verified source checkout using EAS CLI 28.5 or later:
+```sh
+eas workflow:validate .eas/workflows/murmur-ios-store.yml --non-interactive
+eas workflow:run .eas/workflows/murmur-ios-store.yml --non-interactive
+```
+Verify the resulting signed IPA identity/version and build number before any external
+upload. A validated workflow is not a successful build or completed submission.
