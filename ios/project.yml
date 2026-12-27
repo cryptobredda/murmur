@@ -27,7 +27,7 @@ targets:
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.murmur.mobile
+        PRODUCT_BUNDLE_IDENTIFIER: xyz.zyralabs.murmur
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   MurmurUITests:
@@ -39,7 +39,7 @@ targets:
       - target: Murmur
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.murmur.mobile.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: xyz.zyralabs.murmur.uitests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Murmur
 schemes:

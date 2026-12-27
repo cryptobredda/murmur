@@ -28,9 +28,11 @@ xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifi
 xcodebuild -project Murmur.xcodeproj -scheme Murmur -configuration Debug -sdk iphonesimulator -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DERIVED" -parallel-testing-enabled NO build-for-testing > "$OUT/simulator-build.log" 2>&1 || { tail -n 100 "$OUT/simulator-build.log"; exit 1; }
 APP="$DERIVED/Build/Products/Debug-iphonesimulator/Murmur.app"
 test -d "$APP"
+BUNDLE_ID="$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")"
+[[ "$BUNDLE_ID" == "xyz.zyralabs.murmur" ]]
 xcrun simctl install "$UDID" "$APP"
-xcrun simctl launch "$UDID" app.murmur.mobile
-DATA="$(xcrun simctl get_app_container "$UDID" app.murmur.mobile data)"
+xcrun simctl launch "$UDID" "$BUNDLE_ID"
+DATA="$(xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" data)"
 JOURNAL="$DATA/Library/Application Support/Murmur/journal.json"
 for i in {1..30}; do test -f "$JOURNAL" && break; sleep 1; done
 python3 - "$JOURNAL" <<'PY'
@@ -41,7 +43,7 @@ print("Fresh simulator startup wrote an empty private journal.")
 PY
 sleep 2
 xcrun simctl io "$UDID" screenshot "$OUT/00-fresh-dictate.png"
-xcrun simctl terminate "$UDID" app.murmur.mobile
+xcrun simctl terminate "$UDID" "$BUNDLE_ID"
 # Seed fictional local journal text ONLY. This explicitly does not exercise speech.
 cp Smoke/fictional-journal.json "$JOURNAL"
 set +e
