@@ -1,0 +1,36 @@
+name: iOS synthetic speech functional QA
+on:
+  push:
+    branches: [qa/ios-synthetic-speech-20261228]
+    paths: [ios/Smoke/synthetic-speech.sh, ios/UITests/MurmurSpeechFixtureTests.swift, .github/workflows/ios-synthetic-speech-qa.yml]
+permissions:
+  contents: read
+concurrency:
+  group: murmur-synthetic-speech-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  actual-ios-speech:
+    if: github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Generate project
+        run: |
+          if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
+          cd ios
+          xcodegen generate
+      - name: Native saved audio recognition from fictional sample
+        run: bash ios/Smoke/synthetic-speech.sh
+      - name: Upload limited fictional QA evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: murmur-ios-synthetic-speech-qa
+          path: |
+            ios/speech-output/*.json
+            ios/speech-output/*.log
+            ios/speech-output/*.txt
+            ios/speech-output/attachments/
+          if-no-files-found: warn
+          retention-days: 1
