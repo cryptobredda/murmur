@@ -1,7 +1,7 @@
 name: iOS synthetic speech functional QA
 on:
   push:
-    branches: [qa/ios-synthetic-speech-20261228]
+    branches: [qa/ios-synthetic-speech-intel-20261228]
     paths: [ios/Smoke/synthetic-speech.sh, ios/UITests/MurmurSpeechFixtureTests.swift, .github/workflows/ios-synthetic-speech-qa.yml]
 permissions:
   contents: read
@@ -11,7 +11,7 @@ concurrency:
 jobs:
   actual-ios-speech:
     if: github.event.repository.private == false
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
