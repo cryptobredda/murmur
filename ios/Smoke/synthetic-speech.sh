@@ -5,6 +5,9 @@ cd "$(dirname "$0")/.."
 OUT="$PWD/speech-output"
 DERIVED="$PWD/speech-derived"
 mkdir -p "$OUT"
+stage() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$1" | tee -a "$OUT/stages.txt"; }
+trap 'rc=$?; stage "FAILED line=$LINENO status=$rc"; exit "$rc"' ERR
+stage "toolchain"
 xcodebuild -version > "$OUT/toolchain.txt"
 xcrun simctl list devices available -j > "$OUT/available-devices.json"
 read -r UDID MODEL_RUNTIME < <(python3 - "$OUT/available-devices.json" <<'PY'
@@ -20,28 +23,43 @@ sys.exit("No compatible iOS 26 simulator")
 PY
 )
 echo "Selected $MODEL_RUNTIME" | tee -a "$OUT/toolchain.txt"
-xcrun simctl boot "$UDID" || xcrun simctl list devices | grep -F "$UDID" | grep -F '(Booted)'
-xcrun simctl bootstatus "$UDID" -b
-xcrun simctl ui "$UDID" appearance light
-# Create audio on the runner from fictional text, never use microphone or user recordings.
+stage "fixture-start"
+# Validate the fictional audio before boot/build to retain usable evidence even
+# if the simulator infrastructure later times out.
 say -r 145 -o "$OUT/synthetic.aiff" "The blue notebook has seven pages. Please check the second calendar entry."
 afconvert -f WAVE -d LEI16@16000 -c 1 "$OUT/synthetic.aiff" "$OUT/synthetic.wav"
-python3 - "$OUT/synthetic.wav" "$OUT/fixture.json" <<'PY'
-import wave,sys,struct,hashlib,json
-p=sys.argv[1]
-with wave.open(p,"rb") as w:
-    n=w.getnframes()
-    assert w.getnchannels()==1 and w.getframerate()==16000 and w.getsampwidth()==2 and n>32000
-    a=struct.unpack("<"+"h"*n,w.readframes(n))
-    assert max(map(abs,a))>1000
-    out={"duration":n/16000,"frames":n,"sampleRate":16000,"channels":1,"peak":max(map(abs,a)),"sha256":hashlib.sha256(open(p,"rb").read()).hexdigest(),"reference":"The blue notebook has seven pages. Please check the second calendar entry."}
-open(sys.argv[2],"w").write(json.dumps(out,indent=2))
-print(out)
-PY
+python3 Smoke/speech_evidence.py fixture "$OUT/synthetic.wav" "$OUT/fixture.json"
+stage "fixture-validated"
+stage "build-start"
 xcodebuild -project Murmur.xcodeproj -scheme Murmur -configuration Debug -sdk iphonesimulator -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DERIVED" -parallel-testing-enabled NO build-for-testing > "$OUT/build.log" 2>&1 || { tail -n 100 "$OUT/build.log"; exit 1; }
 APP="$DERIVED/Build/Products/Debug-iphonesimulator/Murmur.app"
 ID="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")"
 [[ "$ID" == "xyz.zyralabs.murmur" ]]
+stage "build-verified"
+# Bound boot so runner cancellation cannot be confused with app failure.
+stage "boot-start"
+python3 - "$UDID" "$OUT/boot.log" <<'PY'
+import subprocess, sys
+udid, path = sys.argv[1:]
+with open(path, "w") as log:
+    def run(args, timeout, check=True):
+        print("+", " ".join(args), file=log, flush=True)
+        return subprocess.run(args, stdout=log, stderr=subprocess.STDOUT,
+                              timeout=timeout, check=check)
+    try:
+        boot = run(["xcrun","simctl","boot",udid], 30, check=False)
+        if boot.returncode != 0:
+            data = subprocess.check_output(["xcrun","simctl","list","devices","booted","-j"], timeout=20)
+            import json
+            assert any(d["udid"] == udid for ds in json.loads(data)["devices"].values() for d in ds)
+        run(["xcrun","simctl","bootstatus",udid,"-b"], 180)
+        run(["xcrun","simctl","ui",udid,"appearance","light"], 30)
+    except (subprocess.TimeoutExpired, subprocess.CalledProcessError, AssertionError) as e:
+        print("Boot infrastructure failure:", type(e).__name__, file=log, flush=True)
+        raise SystemExit(75)
+PY
+stage "boot-verified"
+stage "install-start"
 xcrun simctl install "$UDID" "$APP"
 xcrun simctl launch "$UDID" "$ID"
 DATA="$(xcrun simctl get_app_container "$UDID" "$ID" data)"
@@ -68,6 +86,7 @@ if xcrun simctl privacy "$UDID" grant speech-recognition "$ID" > "$OUT/speech-pe
 else
   echo "simctl grant unsupported; UI test handles ordinary permission dialog" >> "$OUT/speech-permission.txt"
 fi
+stage "native-recognition-start"
 set +e
 xcodebuild -project Murmur.xcodeproj -scheme Murmur -configuration Debug -sdk iphonesimulator -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DERIVED" -parallel-testing-enabled NO -only-testing:MurmurUITests/MurmurSpeechFixtureTests/testSyntheticSavedAudioRecognition -resultBundlePath "$OUT/speech.xcresult" test-without-building > "$OUT/test.log" 2>&1
 status=$?
@@ -78,21 +97,6 @@ if test -d "$OUT/speech.xcresult"; then
 fi
 DATA="$(xcrun simctl get_app_container "$UDID" "$ID" data)"
 JOURNAL="$DATA/Library/Application Support/Murmur/journal.json"
-python3 - "$JOURNAL" "$OUT/fixture.json" "$UUID" "$OUT/result.json" "$status" <<'PY'
-import json,sys,os,hashlib,re
-p,fixture,id,out,xcstatus=sys.argv[1:]
-j=json.load(open(p));f=json.load(open(fixture));e=next(x for x in j["entries"] if x["id"].upper()==id)
-audio=os.path.join(os.path.dirname(p),id+".wav");same=os.path.exists(audio) and hashlib.sha256(open(audio,"rb").read()).hexdigest()==f["sha256"]
-ref=re.sub(r"[^a-z0-9 ]","",f["reference"].lower()).split(); hyp=re.sub(r"[^a-z0-9 ]","",e["raw"].lower()).split()
-row=list(range(len(hyp)+1))
-for i,a in enumerate(ref,1):
-    nxt=[i]
-    for k,b in enumerate(hyp,1): nxt.append(min(row[k]+1,nxt[k-1]+1,row[k-1]+(a!=b)))
-    row=nxt
-r={"xcodeExit":int(xcstatus),"status":e["status"],"note":e["note"],"rawActual":e["raw"],"formattedActual":e["text"],"sourceWavUnchanged":same,"wordErrorRate":row[-1]/len(ref)}
-open(out,"w").write(json.dumps(r,indent=2));print(r)
-assert same,"Original audio was not retained exactly"
-if int(xcstatus)==0:
-    assert e["status"]=="complete" and e["raw"] and e["text"] and r["wordErrorRate"]<=0.4
-PY
-exit "$status"
+stage "native-recognition-returned status=$status"
+python3 Smoke/speech_evidence.py result "$JOURNAL" "$OUT/fixture.json" "$UUID" "$status" "$OUT/result.json"
+stage "native-recognition-verified"

@@ -2,7 +2,7 @@ name: iOS synthetic speech functional QA
 on:
   push:
     branches: [qa/ios-synthetic-speech-intel-20261228]
-    paths: [ios/Smoke/synthetic-speech.sh, ios/UITests/MurmurSpeechFixtureTests.swift, .github/workflows/ios-synthetic-speech-qa.yml]
+    paths: [ios/Smoke/synthetic-speech.sh, ios/Smoke/speech_evidence.py, ios/Smoke/test_speech_evidence.py, ios/UITests/MurmurSpeechFixtureTests.swift, .github/workflows/ios-synthetic-speech-qa.yml]
 permissions:
   contents: read
 concurrency:
@@ -15,6 +15,8 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Verify fictional evidence gates
+        run: PYTHONDONTWRITEBYTECODE=1 python3 ios/Smoke/test_speech_evidence.py
       - name: Generate project
         run: |
           if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
