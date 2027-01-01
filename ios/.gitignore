@@ -6,3 +6,7 @@
 *.xcarchive
 smoke-output/
 smoke-derived/
+
+/Vendor/
+/speech-output/
+/speech-derived/

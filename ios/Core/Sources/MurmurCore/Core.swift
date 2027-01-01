@@ -21,6 +21,8 @@ struct Dictation: Codable, Identifiable, Equatable {
     var favourite = false
     var status = EntryStatus.capturing
     var note = ""
+    // Optional for backwards-compatible journal decoding.
+    var recognitionEngine: String? = nil
     var title: String { text.isEmpty ? "Saved recording" : String(text.prefix(72)) }
 }
 struct Preferences: Codable, Equatable {
@@ -28,6 +30,8 @@ struct Preferences: Codable, Equatable {
     var style = WritingStyle.natural
     var removeFillers = true
     var spokenPunctuation = true
+    // An explicit Settings choice; old journals default to the original Apple route.
+    var englishTinyASR: Bool? = nil
 }
 struct Journal: Codable, Equatable {
     var entries: [Dictation] = []

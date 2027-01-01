@@ -1,0 +1,45 @@
+name: Murmur TinyASR integrated native saved-audio QA
+on:
+  push:
+    branches: [qa/ios-tinyasr-product-20270101]
+    paths: [ios/**, store/apple/privacy-policy.md, .github/workflows/ios-tinyasr-product-qa.yml]
+permissions:
+  contents: read
+concurrency:
+  group: murmur-tinyasr-product-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  actual-product-speech:
+    if: github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 35
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Verify journal compatibility and evidence gates
+        run: |
+          xcodebuild -version
+          PYTHONDONTWRITEBYTECODE=1 python3 ios/Smoke/test_speech_evidence.py
+          swift test --package-path ios/Core
+      - name: Assemble pinned device and simulator local speech framework
+        run: bash ios/Smoke/TinyASR/prepare-product.sh
+      - name: Generate project
+        run: |
+          if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
+          cd ios
+          xcodegen generate
+      - name: Native product UI opt-in, saved audio, history and WER acceptance
+        run: bash ios/Smoke/synthetic-speech.sh
+      - name: Upload fictional evidence only
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: murmur-tinyasr-product-qa
+          path: |
+            ios/speech-output/*.json
+            ios/speech-output/*.log
+            ios/speech-output/*.txt
+            ios/speech-output/attachments/
+          if-no-files-found: warn
+          retention-days: 1

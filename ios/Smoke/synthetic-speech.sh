@@ -62,10 +62,10 @@ j["preferences"]["locale"]="en-US"
 j["entries"]=[{"id":sys.argv[3],"created":time.time()-978307200,"duration":fixture["duration"],"locale":"en-US","raw":"","text":"","favourite":False,"status":"saved","note":"Synthetic audio fixture"}]
 with open(sys.argv[1],"w") as f: json.dump(j,f)
 PY
-if xcrun simctl privacy "$UDID" grant speech-recognition "$ID" > "$OUT/speech-permission.txt" 2>&1; then
-  echo "Simulator Speech permission granted" >> "$OUT/speech-permission.txt"
+if xcrun simctl privacy "$UDID" revoke speech-recognition "$ID" > "$OUT/speech-permission.txt" 2>&1; then
+  echo "Simulator Apple Speech permission denied; local TinyASR must still work after opt-in" >> "$OUT/speech-permission.txt"
 else
-  echo "simctl grant unsupported; UI test handles ordinary permission dialog" >> "$OUT/speech-permission.txt"
+  echo "simctl revoke unsupported; UI test rejects any unexpected permission prompt" >> "$OUT/speech-permission.txt"
 fi
 stage "native-recognition-start"
 if xcodebuild -project Murmur.xcodeproj -scheme Murmur -configuration Debug -sdk iphonesimulator -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DERIVED" -parallel-testing-enabled NO -only-testing:MurmurUITests/MurmurSpeechFixtureTests/testSyntheticSavedAudioRecognition -resultBundlePath "$OUT/speech.xcresult" test-without-building > "$OUT/test.log" 2>&1; then
@@ -88,4 +88,10 @@ else
 fi
 stage "native-recognition-returned status=$status"
 python3 Smoke/speech_evidence.py result "$JOURNAL" "$OUT/fixture.json" "$UUID" "$status" "$OUT/result.json"
+python3 - "$JOURNAL" "$UUID" "$OUT/result.json" <<'PY2'
+import json,sys,pathlib
+j=json.load(open(sys.argv[1])); e=next(e for e in j['entries'] if e['id'].upper()==sys.argv[2].upper())
+r=json.load(open(sys.argv[3]));r['engine']=e.get('recognitionEngine');r['explicitOptIn']=j['preferences'].get('englishTinyASR') is True
+pathlib.Path(sys.argv[3]).write_text(json.dumps(r,indent=2));print(json.dumps(r,indent=2));assert r['engine']=='TinyASR English (local)' and r['explicitOptIn']
+PY2
 stage "native-recognition-verified"

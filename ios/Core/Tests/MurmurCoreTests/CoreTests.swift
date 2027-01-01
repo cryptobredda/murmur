@@ -23,6 +23,16 @@ final class CoreTests: XCTestCase {
         XCTAssertFalse(SpeechFailure.canTryModernOfflineEngine(domain:"kAFAssistantErrorDomain",code:300))
         XCTAssertFalse(SpeechFailure.canTryModernOfflineEngine(domain:"NSPOSIXErrorDomain",code:300))
     }
+    func testOldJournalDoesNotSilentlyEnableTinyASR() throws {
+        let original = Journal(entries:[Dictation(locale:"en-GB",text:"Keep me",status:.complete)])
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with:JSONEncoder().encode(original)) as? [String:Any])
+        var prefs = try XCTUnwrap(object["preferences"] as? [String:Any]); prefs.removeValue(forKey:"englishTinyASR");object["preferences"]=prefs
+        var entries = try XCTUnwrap(object["entries"] as? [[String:Any]]);entries[0].removeValue(forKey:"recognitionEngine");object["entries"]=entries
+        let old = try JSONDecoder().decode(Journal.self,from:JSONSerialization.data(withJSONObject:object))
+        XCTAssertNil(old.preferences.englishTinyASR);XCTAssertNil(old.entries[0].recognitionEngine);XCTAssertEqual(old.entries[0].text,"Keep me")
+        var updated = old;updated.preferences.englishTinyASR=true;updated.entries[0].recognitionEngine="TinyASR English (local)"
+        XCTAssertEqual(try JSONDecoder().decode(Journal.self,from:JSONEncoder().encode(updated)),updated)
+    }
     func testJournalRecoveryAndRoundTrip() throws {
         var journal = Journal(entries:[Dictation(locale:"en-GB"), Dictation(locale:"en-GB", status:.processing), Dictation(locale:"en-GB",text:"Keep me",status:.complete)])
         journal.recover()

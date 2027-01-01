@@ -95,8 +95,9 @@ struct TranscriptCard:View {
                     Spacer()
                 }.buttonStyle(.bordered)
                 Button {store.retry(item.id,prepareOfflineModel:true)} label:{Label("Reprocess saved audio",systemImage:"arrow.clockwise")}.disabled(store.busy)
-                Text("If needed, reprocessing prepares Apple's offline language model on iOS 26 or later. Your recorded audio stays on this device.").font(.caption).foregroundStyle(.secondary)
+                Text("Reprocessing uses your selected speech engine. Apple's offline language assets may be prepared on iOS 26 or later. Your recorded audio stays on this device.").font(.caption).foregroundStyle(.secondary)
             }
+            if let engine=item.recognitionEngine {Text(engine).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("recognition-engine")}
             if !item.raw.isEmpty {DisclosureGroup("Raw recognition"){Text(item.raw).font(.callout).textSelection(.enabled)}}
         }.padding(18).background(.thinMaterial,in:RoundedRectangle(cornerRadius:20))
     }
@@ -215,7 +216,8 @@ struct SettingsView:View{
                     ForEach(store.locales,id:\.identifier){locale in Text(locale.localizedString(forIdentifier:locale.identifier) ?? locale.identifier).tag(locale.identifier)}
                     if !store.locales.contains(where:{$0.identifier==store.journal.preferences.locale}){Text(store.journal.preferences.locale).tag(store.journal.preferences.locale)}
                 }
-                Text("Uses Apple's speech model only when on-device recognition is available. Murmur never falls back to server transcription. Availability depends on iPhone, language and installed language assets.").font(.footnote).foregroundStyle(.secondary)
+                Toggle("Use local TinyASR for English",isOn:Binding(get:{store.tinyASREnabled},set:{value in var p=store.journal.preferences;p.englishTinyASR=value;store.setPreferences(p)})).accessibilityIdentifier("tinyasr-english-toggle").disabled(!TinyASRLocalSpeech.available)
+                Text("Optional bundled English speech engine. It processes recordings entirely on this device without Apple's speech permission or a server. Turn off to return to Apple's on-device recognition. Other languages continue to use the Apple engine. No network transcription.").font(.footnote).foregroundStyle(.secondary)
             }.disabled(store.busy)
             Section("Writing"){
                 Picker("Style",selection:setting(\.style)){ForEach(WritingStyle.allCases){Text($0.rawValue.capitalized).tag($0)}}
@@ -225,10 +227,28 @@ struct SettingsView:View{
             Section("Privacy and help"){
                 Text("Audio and editable transcripts stay in this app. Copy, share or delete individual recordings in History. Exported copies are under your control. Murmur intentionally stops recording when you leave the app.")
                 Text("Android's floating shortcut, downloadable Parakeet models, optional cloud writing and WebDAV sync are not included in this iPhone build.")
+                NavigationLink("Local speech licences and attribution"){TinyASRLicencesView()}
                 Link("Privacy policy",destination:URL(string:"https://github.com/cryptobredda/murmur/blob/release/ios-native-and-review/store/apple/privacy-policy.md")!)
                 Link("Support",destination:URL(string:"https://github.com/cryptobredda/murmur/issues")!)
             }
             Section{Text("Murmur · Zyralabs · 1.0.0").foregroundStyle(.secondary)}
         }.navigationTitle("Settings")
+    }
+}
+
+struct TinyASRLicencesView: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment:.leading,spacing:12) {
+                Text("TinyASR English").font(.headline)
+                Text("TinyASR runtime and TelegramMessenger/TinyASR model: Apache License 2.0. The model uses YODAS v3 (CC BY 3.0; per-source attribution in dataset card). Silero VAD: MIT. Bundled licence texts are available offline below.")
+                Link("Runtime source",destination:URL(string:"https://github.com/dkaraush/tinyasr/tree/caecfc07cc1ebc5cc13337642ae7641c56455a6d")!)
+                Link("Model and training attribution",destination:URL(string:"https://huggingface.co/TelegramMessenger/TinyASR/tree/e536ec4abc61625b162a37275b9bdb6b23c1cc5d")!)
+                Link("YODAS v3 dataset attribution",destination:URL(string:"https://huggingface.co/datasets/espnet/yodas3")!)
+                ForEach(["TinyASR-runtime-LICENSE","TinyASR-model-LICENSE","Silero-VAD-LICENSE"],id:\.self){name in
+                    if let file=Bundle.main.url(forResource:name,withExtension:"txt"), let license=try? String(contentsOf:file,encoding:.utf8) {Text(name).font(.headline);Text(license).font(.caption).textSelection(.enabled)}
+                }
+            }.padding()
+        }.navigationTitle("Local speech licences")
     }
 }

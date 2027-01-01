@@ -14,6 +14,13 @@ final class MurmurSpeechFixtureTests: XCTestCase {
         app.launchEnvironment["MURMUR_SYNTHETIC_QA"] = "1"
         app.launch()
         XCTAssertTrue(app.buttons["Start dictating"].waitForExistence(timeout: 15))
+        app.tabBars.buttons["Settings"].tap()
+        let optIn=app.switches["tinyasr-english-toggle"]
+        XCTAssertTrue(optIn.waitForExistence(timeout:10))
+        XCTAssertEqual(optIn.value as? String,"0","Old journals must not silently opt into another engine")
+        optIn.tap()
+        XCTAssertEqual(optIn.value as? String,"1")
+        capture("00-user-selected-local-english-engine")
         app.tabBars.buttons["History"].tap()
         let row = app.staticTexts["Saved recording"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "The actual seeded audio record is not visible")
@@ -24,18 +31,16 @@ final class MurmurSpeechFixtureTests: XCTestCase {
         capture("01-before-real-speech")
         retry.tap()
 
-        // In the disposable synthetic simulator only, allow the ordinary OS speech
-        // permission dialog if simctl did not support pre-granting that permission.
+        // TinyASR must not request Apple speech recognition or send data to any service.
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let transcript = app.textViews["Transcript"]
         let deadline = Date().addingTimeInterval(220)
         while Date() < deadline {
             let permission = springboard.alerts.firstMatch
             if permission.exists {
-                let allow = permission.buttons["Allow"]
-                let ok = permission.buttons["OK"]
-                if allow.exists { allow.tap() }
-                else if ok.exists { ok.tap() }
+                capture("unexpected-os-permission")
+                XCTFail("Opted-in local saved-audio engine must not request Apple speech recognition permission")
+                return
             }
             if app.alerts["Murmur"].exists {
                 capture("02-product-reported-error")
@@ -44,6 +49,8 @@ final class MurmurSpeechFixtureTests: XCTestCase {
                 return
             }
             if transcript.exists, let value = transcript.value as? String, !value.isEmpty {
+                XCTAssertTrue(app.staticTexts["recognition-engine"].waitForExistence(timeout: 10))
+                XCTAssertEqual(app.staticTexts["recognition-engine"].label,"TinyASR English (local)")
                 capture("02-real-transcript")
                 let normalized = value.lowercased().replacingOccurrences(of: "[^a-z0-9 ]", with: "", options: .regularExpression)
                 XCTAssertTrue(normalized.contains("blue notebook") && normalized.contains("calendar entry"), "Actual transcription did not contain both target phrases: " + value)
@@ -55,6 +62,7 @@ final class MurmurSpeechFixtureTests: XCTestCase {
                 completedRow.tap()
                 XCTAssertTrue(transcript.waitForExistence(timeout: 10))
                 XCTAssertEqual(transcript.value as? String, value)
+                XCTAssertEqual(app.staticTexts["recognition-engine"].label,"TinyASR English (local)")
                 capture("03-persisted-real-transcript")
                 return
             }

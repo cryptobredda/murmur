@@ -16,6 +16,11 @@ targets:
     sources:
       - path: Murmur
       - path: Core/Sources/MurmurCore
+      - path: Vendor/ModelResources
+        buildPhase: resources
+    dependencies:
+      - framework: Vendor/TinyASR.xcframework
+        embed: false
     info:
       path: Murmur/Info.plist
       properties:
@@ -30,6 +35,9 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: xyz.zyralabs.murmur
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_OBJC_BRIDGING_HEADER: Murmur/TinyASRBridge.h
+        HEADER_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)/Vendor/Headers"
+        OTHER_LDFLAGS: "$(inherited) -framework Security -framework CoreFoundation -liconv -lresolv"
   MurmurUITests:
     type: bundle.ui-testing
     platform: iOS

@@ -22,6 +22,7 @@ import UIKit
     private var recognition: SFSpeechRecognitionTask?
     private var timeout: DispatchWorkItem?
     private var modernTask: Task<Void, Never>?
+    private var tinyTask: Task<Void, Never>?
     private var allowAssetDownload = false
     private var generation = UUID()
     private var pendingSegments: [URL] = []
@@ -35,6 +36,10 @@ import UIKit
     var processing: Bool { activeID != nil && recorder == nil && phase == "Transcribing" }
     var locales: [Locale] {
         SFSpeechRecognizer.supportedLocales().sorted { $0.identifier < $1.identifier }
+    }
+    var tinyASREnabled: Bool { journal.preferences.englishTinyASR == true }
+    private func useTinyASR(_ locale: String) -> Bool {
+        tinyASREnabled && TinyASRLocalSpeech.supports(locale)
     }
     var selected: Dictation? { journal.entries.first { $0.id == selectedID } }
     init() {
@@ -100,14 +105,21 @@ import UIKit
             let mic = await AVAudioApplication.requestRecordPermission()
             guard generation == token else { return }
             guard mic else { phase="Ready"; message="Microphone permission is required. Enable it in Settings."; return }
-            let speech = await speechPermission()
-            guard generation == token else { return }
-            guard speech else { phase="Ready"; message="Speech recognition permission is required. Enable it in Settings."; return }
-            let locale=Locale(identifier:journal.preferences.locale)
-            let legacy=SFSpeechRecognizer(locale:locale)
-            var supported = legacy?.supportsOnDeviceRecognition == true && legacy?.isAvailable == true
-            if !supported, #available(iOS 26.0, *) {
-                supported = await DictationTranscriber.supportedLocale(equivalentTo:locale) != nil
+            let localeID=journal.preferences.locale
+            let localEnglish=useTinyASR(localeID)
+            var supported=false
+            if localEnglish {
+                supported=TinyASRLocalSpeech.available
+            } else {
+                let speech = await speechPermission()
+                guard generation == token else { return }
+                guard speech else { phase="Ready"; message="Speech recognition permission is required. Enable it in Settings."; return }
+                let locale=Locale(identifier:localeID)
+                let legacy=SFSpeechRecognizer(locale:locale)
+                supported = legacy?.supportsOnDeviceRecognition == true && legacy?.isAvailable == true
+                if !supported, #available(iOS 26.0, *) {
+                    supported = await DictationTranscriber.supportedLocale(equivalentTo:locale) != nil
+                }
             }
             guard generation == token else { return }
             guard supported else {
@@ -167,15 +179,24 @@ import UIKit
         guard storageReady,!busy,let item=journal.entries.first(where:{$0.id==id}),let url=audioURL(item) else { return }
         phase="Requesting permissions"; let token=UUID();generation=token
         Task {
-            let allowed=await speechPermission()
+            let localEnglish=useTinyASR(item.locale)
+            let allowed=localEnglish ? true : await speechPermission()
             guard generation==token else { return }
             guard allowed else {
                 phase="Ready";message="Speech recognition permission is required. Audio has not been uploaded.";return
             }
-            let r = SFSpeechRecognizer(locale:Locale(identifier:item.locale))
+            let r = localEnglish ? nil : SFSpeechRecognizer(locale:Locale(identifier:item.locale))
             allowAssetDownload = prepareOfflineModel
             do {
                 player?.stop();reader.stopSpeaking(at:.immediate)
+                if localEnglish {
+                    activeID=id; selectedID=id; phase="Transcribing"
+                    selectedPreferences=journal.preferences; selectedPreferences.locale=item.locale; selectedVocabulary=journal.vocabulary
+                    change(id){$0.status = .processing;$0.note="Processing with local TinyASR"}
+                    UIApplication.shared.isIdleTimerDisabled=true
+                    startTinyASR(id:id,token:token,url:url,duration:item.duration)
+                    return
+                }
                 let folder=FileManager.default.temporaryDirectory.appendingPathComponent("murmur-"+UUID().uuidString,isDirectory:true)
                 try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
                 temporary=folder
@@ -252,11 +273,35 @@ import UIKit
             }
         }
     }
-    private func finishTranscript(_ id:UUID, raw:String) {
+    private func startTinyASR(id:UUID,token:UUID,url:URL,duration:Double) {
+        guard generation==token,activeID==id,tinyTask==nil else{return}
+        progressText="Recognising English on device"
+        let work=DispatchWorkItem{[weak self] in
+            Task { @MainActor in
+                guard let self,self.generation==token,self.activeID==id else{return}
+                self.fail(id,"Local English recognition timed out. Audio retained; retry from History.")
+            }
+        }
+        timeout=work; DispatchQueue.main.asyncAfter(deadline:.now()+min(1800,max(90,duration*4+30)),execute:work)
+        tinyTask=Task { [weak self] in
+            guard let self else{return}
+            do {
+                let raw=try await TinyASRLocalSpeech.transcribe(url:url)
+                guard self.generation==token,self.activeID==id,!Task.isCancelled else{return}
+                self.tinyTask=nil
+                self.finishTranscript(id,raw:raw,engine:"TinyASR English (local)")
+            } catch {
+                guard self.generation==token,self.activeID==id,!Task.isCancelled else{return}
+                self.tinyTask=nil
+                self.fail(id,"Local English recognition failed. Audio retained. "+error.localizedDescription)
+            }
+        }
+    }
+    private func finishTranscript(_ id:UUID, raw:String,engine:String="Apple on-device") {
         let text = raw.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !text.isEmpty else { fail(id,"No speech was recognised. Try again from History.");return }
         let formatted=Cleaner.format(text,preferences:selectedPreferences,vocabulary:selectedVocabulary)
-        change(id){$0.raw=text;$0.text=formatted;$0.status = .complete;$0.note=""}
+        change(id){$0.raw=text;$0.text=formatted;$0.status = .complete;$0.note="";$0.recognitionEngine=engine}
         cleanup();phase="Ready"
     }
 
@@ -304,11 +349,13 @@ import UIKit
         }
     }
     private func fail(_ id:UUID,_ reason:String) {
-        change(id){$0.status = .saved;$0.note=reason};cleanup();phase="Ready";message=reason
+        let suggestion = journal.entries.first(where:{$0.id==id}).map{TinyASRLocalSpeech.supports($0.locale)} == true && !tinyASREnabled && TinyASRLocalSpeech.available
+        let detail = suggestion ? reason + " You can enable local TinyASR for English in Settings, then retry the saved recording." : reason
+        change(id){$0.status = .saved;$0.note=detail};cleanup();phase="Ready";message=detail
     }
     private func cleanup() {
         generation=UUID();timeout?.cancel();timeout=nil
-        modernTask?.cancel();modernTask=nil;allowAssetDownload=false
+        modernTask?.cancel();modernTask=nil;tinyTask?.cancel();tinyTask=nil;allowAssetDownload=false
         recognition?.cancel();recognition=nil;recognizer=nil
         if let temporary { try? FileManager.default.removeItem(at:temporary) }
         temporary=nil;pendingSegments=[];results=[];progressText="";activeID=nil
