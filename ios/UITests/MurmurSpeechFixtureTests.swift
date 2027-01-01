@@ -18,8 +18,12 @@ final class MurmurSpeechFixtureTests: XCTestCase {
         let optIn=app.switches["tinyasr-english-toggle"]
         XCTAssertTrue(optIn.waitForExistence(timeout:10))
         XCTAssertEqual(optIn.value as? String,"0","Old journals must not silently opt into another engine")
-        optIn.tap()
-        XCTAssertEqual(optIn.value as? String,"1")
+        XCTAssertTrue(optIn.isEnabled,"Local model is bundled and setting must be enabled")
+        // SwiftUI forms expose the whole Toggle row as the accessibility frame.
+        // Its actual switch is drawn at the trailing edge (confirmed in the prior test recording).
+        optIn.coordinate(withNormalizedOffset:CGVector(dx:0.92,dy:0.5)).tap()
+        let optedIn=NSPredicate(format:"value == %@","1")
+        XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:optedIn,object:optIn)],timeout:8),.completed,"The actual visible switch must be on")
         capture("00-user-selected-local-english-engine")
         app.tabBars.buttons["History"].tap()
         let row = app.staticTexts["Saved recording"].firstMatch

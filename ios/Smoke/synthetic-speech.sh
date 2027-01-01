@@ -35,6 +35,16 @@ xcodebuild -project Murmur.xcodeproj -scheme Murmur -configuration Debug -sdk ip
 APP="$DERIVED/Build/Products/Debug-iphonesimulator/Murmur.app"
 ID="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")"
 [[ "$ID" == "xyz.zyralabs.murmur" ]]
+python3 - "$APP" "$OUT/bundled-assets.json" <<'PY2'
+import pathlib,hashlib,json,sys
+app=pathlib.Path(sys.argv[1]); expected={'english.tzf':(38257705,'78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69'),'silero_vad.onnx':(2204103,'f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31')}
+result={}
+for name,(size,digest) in expected.items():
+    path=app/name;data=path.read_bytes();actual=hashlib.sha256(data).hexdigest();assert len(data)==size and actual==digest,name;result[name]={'bytes':len(data),'sha256':actual}
+for name in ('TinyASR-runtime-LICENSE.txt','TinyASR-model-LICENSE.txt','Silero-VAD-LICENSE.txt'):
+    path=app/name;assert path.is_file() and path.stat().st_size>100,name;result[name]={'bytes':path.stat().st_size}
+pathlib.Path(sys.argv[2]).write_text(json.dumps(result,indent=2));print(json.dumps(result,indent=2))
+PY2
 stage "build-verified"
 # Bound boot so runner cancellation cannot be confused with app failure.
 stage "boot-start"
