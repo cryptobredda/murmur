@@ -1,5 +1,5 @@
-name: Murmur native iOS store candidate
-# Manual invocation only, after user-authorized app-specific credentials exist.
+name: Murmur native iOS TinyASR build 2 candidate
+# Manual invocation only. Existing app-specific App Store certificate/profile; no submit job.
 jobs:
   build_ios:
     type: build
@@ -15,14 +15,40 @@ jobs:
       xcode_configuration: Release
     hooks:
       after_checkout:
-        - name: Verify Xcode, test journal and generate native project
+        - name: Verify exact ARM Xcode and pinned Rust toolchain
           run: |
+            set -euo pipefail
+            test "$(uname -m)" = arm64
             xcodebuild -version
             XCODE_MAJOR="$(xcodebuild -version | head -1 | cut -d" " -f2 | cut -d. -f1)"
             test "$XCODE_MAJOR" -ge 26
             test "$XCODE_MAJOR" -lt 27
+            export PATH="$HOME/.cargo/bin:$PATH"
+            if ! command -v rustup >/dev/null; then
+              installer="$(mktemp)"
+              curl --fail --silent --show-error --location --retry 2 https://static.rust-lang.org/rustup/archive/1.29.4/aarch64-apple-darwin/rustup-init -o "$installer"
+              printf '%s  %s\n' 217d1f3386b158fa54c14e234bf59b060abfb955d511e2603e94ace0467796f8 "$installer" | shasum -a 256 -c -
+              chmod +x "$installer"
+              "$installer" -y --profile minimal --default-toolchain 1.100.1 --no-modify-path
+            fi
+            rustup toolchain install 1.100.1 --profile minimal --target aarch64-apple-ios --target aarch64-apple-ios-sim
+            export RUSTUP_TOOLCHAIN=1.100.1
+            rustc --version
             swift test --package-path ios/Core
+            PYTHONDONTWRITEBYTECODE=1 python3 ios/Smoke/test_speech_evidence.py
+            bash ios/Smoke/TinyASR/prepare-product.sh
             if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
             cd ios
             xcodegen generate
-            xcodebuild -project Murmur.xcodeproj -scheme Murmur -showBuildSettings -configuration Release | grep -F "PRODUCT_BUNDLE_IDENTIFIER = xyz.zyralabs.murmur"
+            settings="$(mktemp)"
+            xcodebuild -project Murmur.xcodeproj -scheme Murmur -sdk iphoneos -destination 'generic/platform=iOS' -showBuildSettings -configuration Release > "$settings"
+            grep -F 'PRODUCT_BUNDLE_IDENTIFIER = xyz.zyralabs.murmur' "$settings"
+            grep -F 'PLATFORM_NAME = iphoneos' "$settings"
+            grep -F 'MARKETING_VERSION = 1.0.1' "$settings"
+            grep -F 'CURRENT_PROJECT_VERSION = 2' "$settings"
+            grep -F 'ARCHS = arm64' "$settings"
+            test -s Vendor/ModelResources/english.tzf
+            test -s Vendor/ModelResources/silero_vad.onnx
+            test -s Vendor/ModelResources/TinyASR-runtime-LICENSE.txt
+            test -s Vendor/ModelResources/TinyASR-model-LICENSE.txt
+            test -s Vendor/ModelResources/Silero-VAD-LICENSE.txt

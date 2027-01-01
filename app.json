@@ -3,13 +3,13 @@
     "name": "Murmur",
     "slug": "murmur-ios",
     "owner": "cryptobredda",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "platforms": [
       "ios"
     ],
     "ios": {
       "bundleIdentifier": "xyz.zyralabs.murmur",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "supportsTablet": true
     },
     "extra": {

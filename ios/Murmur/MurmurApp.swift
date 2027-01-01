@@ -228,10 +228,10 @@ struct SettingsView:View{
                 Text("Audio and editable transcripts stay in this app. Copy, share or delete individual recordings in History. Exported copies are under your control. Murmur intentionally stops recording when you leave the app.")
                 Text("Android's floating shortcut, downloadable Parakeet models, optional cloud writing and WebDAV sync are not included in this iPhone build.")
                 NavigationLink("Local speech licences and attribution"){TinyASRLicencesView()}
-                Link("Privacy policy",destination:URL(string:"https://github.com/cryptobredda/murmur/blob/release/ios-native-and-review/store/apple/privacy-policy.md")!)
+                Link("Privacy policy",destination:URL(string:"https://github.com/cryptobredda/murmur/blob/qa/ios-tinyasr-store-20270101/store/apple/privacy-policy.md")!)
                 Link("Support",destination:URL(string:"https://github.com/cryptobredda/murmur/issues")!)
             }
-            Section{Text("Murmur · Zyralabs · 1.0.0").foregroundStyle(.secondary)}
+            Section{Text("Murmur · Zyralabs · 1.0.1").foregroundStyle(.secondary)}
         }.navigationTitle("Settings")
     }
 }

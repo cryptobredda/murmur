@@ -62,3 +62,8 @@ public/downloads/
 /playwright-report/
 *.zip
 *.tar.gz
+
+/ios/Vendor/
+/ios/speech-output/
+/ios/speech-derived/
+**/__pycache__/
