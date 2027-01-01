@@ -1,0 +1,88 @@
+name: Murmur exact EAS hook and unsigned physical device build preflight
+on:
+  push:
+    branches: [qa/ios-tinyasr-device-preflight-v2-20270101]
+    paths: [.github/workflows/ios-tinyasr-device-preflight.yml]
+permissions:
+  contents: read
+concurrency:
+  group: murmur-tinyasr-device-preflight-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  physical-device-link:
+    if: github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 3
+      - name: Verify exact store input and isolated Python 3.8
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          git merge-base --is-ancestor 5f5c32a4a33e19fc29096976447e9e4b4102d1a6 HEAD
+          git diff --quiet 5f5c32a4a33e19fc29096976447e9e4b4102d1a6 HEAD -- . ":!.github/workflows/ios-tinyasr-device-preflight.yml"
+          if ! command -v uv >/dev/null; then brew install uv; fi
+          uv python install 3.8.20 --install-dir "$RUNNER_TEMP/murmur-python38" --no-bin --no-registry
+          PY38="$(UV_PYTHON_INSTALL_DIR="$RUNNER_TEMP/murmur-python38" uv python find 3.8.20 --managed-python --no-python-downloads)"
+          test -x "$PY38"
+          mkdir -p "$RUNNER_TEMP/python-shim"
+          ln -s "$PY38" "$RUNNER_TEMP/python-shim/python3"
+          echo "$RUNNER_TEMP/python-shim" >> "$GITHUB_PATH"
+          "$PY38" -c 'import sys,hashlib; assert sys.version_info[:3]==(3,8,20); assert not hasattr(hashlib,"file_digest"); print(sys.version)'
+      - name: Execute literal EAS after_checkout hook under Python 3.8
+        run: |
+          set -euo pipefail
+          mkdir -p ios/speech-output
+          python3 --version | tee ios/speech-output/python-version.txt
+          ruby -ryaml -e 'a=YAML.load_file(".eas/workflows/murmur-ios-store.yml"); puts a.fetch("jobs").fetch("build_ios").fetch("hooks").fetch("after_checkout").first.fetch("run")' > "$RUNNER_TEMP/exact-store-hook.sh"
+          bash -n "$RUNNER_TEMP/exact-store-hook.sh"
+          bash "$RUNNER_TEMP/exact-store-hook.sh" > ios/speech-output/exact-eas-hook.log 2>&1 || { tail -n 100 ios/speech-output/exact-eas-hook.log;exit 1; }
+          tail -n 45 ios/speech-output/exact-eas-hook.log
+      - name: Real unsigned physical iPhoneOS Release link
+        run: |
+          set -euo pipefail
+          cd ios
+          xcodebuild -project Murmur.xcodeproj -scheme Murmur -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/device-derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > speech-output/device-build.log 2>&1 || { tail -n 100 speech-output/device-build.log;exit 1; }
+          APP="$RUNNER_TEMP/device-derived/Build/Products/Release-iphoneos/Murmur.app"
+          test -d "$APP"
+          file "$APP/Murmur" | tee speech-output/device-platform.txt
+          xcrun vtool -show-build "$APP/Murmur" | tee -a speech-output/device-platform.txt
+          python3 - "$APP" speech-output/device-verified.json <<'PY'
+          import pathlib,hashlib,plistlib,struct,json,sys
+          app=pathlib.Path(sys.argv[1]);info=plistlib.loads((app/'Info.plist').read_bytes())
+          metadata={k:info.get(k) for k in ('CFBundleIdentifier','CFBundleShortVersionString','CFBundleVersion','CFBundleSupportedPlatforms','DTPlatformName','MinimumOSVersion','CFBundleExecutable')}
+          pathlib.Path(sys.argv[2]).with_name('device-info-metadata.json').write_text(json.dumps(metadata,indent=2));print('Actual physical app Info.plist: '+json.dumps(metadata))
+          assert info['CFBundleIdentifier']=='xyz.zyralabs.murmur' and info['CFBundleShortVersionString']=='1.0.1' and info['CFBundleVersion']=='2',metadata
+          assert info['CFBundleSupportedPlatforms']==['iPhoneOS'] and info['DTPlatformName']=='iphoneos' and info['MinimumOSVersion']=='17.0'
+          code=(app/info['CFBundleExecutable']).read_bytes(); le=lambda o:struct.unpack_from('<I',code,o)[0]
+          assert le(0)==0xfeedfacf and le(4)==0x0100000c
+          o=32;platforms=[]
+          for i in range(le(16)):
+              cmd,size=le(o),le(o+4);assert size>=8 and o+size<=len(code)
+              if cmd==0x32:platforms.append(le(o+8))
+              o+=size
+          assert platforms==[2],platforms
+          pins={'english.tzf':(38257705,'78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69'),'silero_vad.onnx':(2204103,'f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31'),'TinyASR-runtime-LICENSE.txt':(11358,'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30'),'TinyASR-model-LICENSE.txt':(11357,'58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd'),'Silero-VAD-LICENSE.txt':(1075,'2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b')}
+          result={'bundle':info['CFBundleIdentifier'],'version':info['CFBundleShortVersionString'],'build':info['CFBundleVersion'],'platform':'arm64 iPhoneOS (LC_BUILD_VERSION=2)','binaryBytes':len(code),'binarySHA256':hashlib.sha256(code).hexdigest(),'python':sys.version.split()[0],'physicalLinkVerified':True,'signedDeviceArtifact':False,'assets':{}}
+          for name,(size,digest) in pins.items():
+              data=(app/name).read_bytes();actual=hashlib.sha256(data).hexdigest();assert len(data)==size and actual==digest,name
+              result['assets'][name]={'bytes':size,'sha256':actual}
+          assert 'embedded.mobileprovision' not in [p.name for p in app.iterdir()]
+          pathlib.Path(sys.argv[2]).write_text(json.dumps(result,indent=2));print(json.dumps(result,indent=2))
+          PY
+      - name: Upload evidence only (no app, archive, weights or signing data)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: murmur-unsigned-device-preflight-evidence
+          path: |
+            ios/speech-output/*.json
+            ios/speech-output/*.txt
+            ios/speech-output/*.log
+          if-no-files-found: warn
+          retention-days: 1
