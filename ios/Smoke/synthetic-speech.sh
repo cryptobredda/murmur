@@ -68,10 +68,11 @@ else
   echo "simctl grant unsupported; UI test handles ordinary permission dialog" >> "$OUT/speech-permission.txt"
 fi
 stage "native-recognition-start"
-set +e
-xcodebuild -project Murmur.xcodeproj -scheme Murmur -configuration Debug -sdk iphonesimulator -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DERIVED" -parallel-testing-enabled NO -only-testing:MurmurUITests/MurmurSpeechFixtureTests/testSyntheticSavedAudioRecognition -resultBundlePath "$OUT/speech.xcresult" test-without-building > "$OUT/test.log" 2>&1
-status=$?
-set -e
+if xcodebuild -project Murmur.xcodeproj -scheme Murmur -configuration Debug -sdk iphonesimulator -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DERIVED" -parallel-testing-enabled NO -only-testing:MurmurUITests/MurmurSpeechFixtureTests/testSyntheticSavedAudioRecognition -resultBundlePath "$OUT/speech.xcresult" test-without-building > "$OUT/test.log" 2>&1; then
+  status=0
+else
+  status=$?
+fi
 tail -n 100 "$OUT/test.log"
 if test -d "$OUT/speech.xcresult"; then
   xcrun xcresulttool export attachments --path "$OUT/speech.xcresult" --output-path "$OUT/attachments" || echo 'Attachment export unavailable.'

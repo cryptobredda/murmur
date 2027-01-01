@@ -27,7 +27,7 @@ final class MurmurSpeechFixtureTests: XCTestCase {
         // permission dialog if simctl did not support pre-granting that permission.
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let transcript = app.textViews["Transcript"]
-        let deadline = Date().addingTimeInterval(125)
+        let deadline = Date().addingTimeInterval(220)
         while Date() < deadline {
             let permission = springboard.alerts.firstMatch
             if permission.exists {
@@ -60,6 +60,6 @@ final class MurmurSpeechFixtureTests: XCTestCase {
             RunLoop.current.run(until: Date().addingTimeInterval(1))
         }
         capture("02-timeout")
-        XCTFail("No actual native text obtained within 125 seconds")
+        XCTFail("No actual native text obtained within 220 seconds")
     }
 }

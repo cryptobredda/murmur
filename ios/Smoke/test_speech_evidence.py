@@ -59,6 +59,13 @@ class SpeechEvidenceTests(unittest.TestCase):
         self.prepare()
         with self.assertRaises(ValueError): result(self.journal,self.fixture,"ID",65,self.out)
         self.assertEqual(json.loads(self.out.read_text())["xcodeExit"], 65)
+    def test_failed_recognizer_still_records_original_audio_integrity(self):
+        self.prepare(raw="", status="saved")
+        with self.assertRaises(ValueError): result(self.journal,self.fixture,"ID",65,self.out)
+        actual=json.loads(self.out.read_text())
+        self.assertEqual(actual["status"], "saved")
+        self.assertTrue(actual["sourceWavUnchanged"])
+        self.assertEqual(actual["wordErrorRate"], 1)
     def test_result_bad_text(self):
         self.prepare(raw="wrong")
         with self.assertRaises(ValueError): result(self.journal,self.fixture,"ID",0,self.out)

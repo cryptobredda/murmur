@@ -21,6 +21,8 @@ import UIKit
     private var recognizer: SFSpeechRecognizer?
     private var recognition: SFSpeechRecognitionTask?
     private var timeout: DispatchWorkItem?
+    private var modernTask: Task<Void, Never>?
+    private var allowAssetDownload = false
     private var generation = UUID()
     private var pendingSegments: [URL] = []
     private var results: [String] = []
@@ -101,7 +103,14 @@ import UIKit
             let speech = await speechPermission()
             guard generation == token else { return }
             guard speech else { phase="Ready"; message="Speech recognition permission is required. Enable it in Settings."; return }
-            guard let r = SFSpeechRecognizer(locale:Locale(identifier:journal.preferences.locale)), r.supportsOnDeviceRecognition, r.isAvailable else {
+            let locale=Locale(identifier:journal.preferences.locale)
+            let legacy=SFSpeechRecognizer(locale:locale)
+            var supported = legacy?.supportsOnDeviceRecognition == true && legacy?.isAvailable == true
+            if !supported, #available(iOS 26.0, *) {
+                supported = await DictationTranscriber.supportedLocale(equivalentTo:locale) != nil
+            }
+            guard generation == token else { return }
+            guard supported else {
                 phase="Ready"; message="On-device recognition is not available for this language or device. Choose another language in Settings. No network fallback is used."; return
             }
             guard let directory else { phase="Ready"; return }
@@ -154,15 +163,17 @@ import UIKit
         activeID=nil;phase="Ready";UIApplication.shared.isIdleTimerDisabled=false
         if transcribe { retry(id) }
     }
-    func retry(_ id:UUID) {
+    func retry(_ id:UUID, prepareOfflineModel: Bool = false) {
         guard storageReady,!busy,let item=journal.entries.first(where:{$0.id==id}),let url=audioURL(item) else { return }
         phase="Requesting permissions"; let token=UUID();generation=token
         Task {
             let allowed=await speechPermission()
             guard generation==token else { return }
-            guard allowed,let r=SFSpeechRecognizer(locale:Locale(identifier:item.locale)),r.supportsOnDeviceRecognition,r.isAvailable else {
-                phase="Ready";message="On-device speech recognition is unavailable for this recording's language. Audio has not been uploaded.";return
+            guard allowed else {
+                phase="Ready";message="Speech recognition permission is required. Audio has not been uploaded.";return
             }
+            let r = SFSpeechRecognizer(locale:Locale(identifier:item.locale))
+            allowAssetDownload = prepareOfflineModel
             do {
                 player?.stop();reader.stopSpeaking(at:.immediate)
                 let folder=FileManager.default.temporaryDirectory.appendingPathComponent("murmur-"+UUID().uuidString,isDirectory:true)
@@ -174,7 +185,13 @@ import UIKit
                 selectedPreferences=journal.preferences;selectedPreferences.locale=item.locale;selectedVocabulary=journal.vocabulary
                 change(id){$0.status = .processing;$0.note="Processing"}
                 UIApplication.shared.isIdleTimerDisabled=true
-                nextSegment(id:id,token:token)
+                if let r, r.supportsOnDeviceRecognition, r.isAvailable {
+                    nextSegment(id:id,token:token)
+                } else if #available(iOS 26.0, *) {
+                    retryWithModernEngine(id:id,token:token,legacyReason:"Legacy on-device recognizer unavailable.")
+                } else {
+                    fail(id,"On-device speech recognition is unavailable for this language. Audio has not been uploaded.")
+                }
             } catch { cleanup();phase="Ready"; message="Unable to process the saved audio: "+error.localizedDescription }
         }
     }
@@ -198,11 +215,8 @@ import UIKit
     private func nextSegment(id:UUID,token:UUID) {
         guard generation==token,activeID==id else { return }
         if segmentIndex==pendingSegments.count {
-            let raw=results.joined(separator:" ").trimmingCharacters(in:.whitespacesAndNewlines)
-            guard !raw.isEmpty else { fail(id,"No speech was recognised. Try again from History.");return }
-            let formatted=Cleaner.format(raw,preferences:selectedPreferences,vocabulary:selectedVocabulary)
-            change(id){$0.raw=raw;$0.text=formatted;$0.status = .complete;$0.note=""}
-            cleanup();phase="Ready";return
+            finishTranscript(id, raw:results.joined(separator:" "))
+            return
         }
         guard let r=recognizer,r.supportsOnDeviceRecognition,r.isAvailable else { fail(id,"On-device recognition stopped. Audio retained.");return }
         let index=segmentIndex
@@ -221,7 +235,71 @@ import UIKit
                     self.timeout?.cancel();self.timeout=nil;self.recognition=nil
                     self.results.append(result.bestTranscription.formattedString)
                     self.segmentIndex+=1;self.nextSegment(id:id,token:token)
-                } else if let error { self.fail(id,"Recognition failed. Audio retained. "+error.localizedDescription) }
+                } else if let error {
+                    let value = error as NSError
+                    #if DEBUG
+                    let detail = " [\(value.domain)/\(value.code)]"
+                    #else
+                    let detail = ""
+                    #endif
+                    let reason = error.localizedDescription + detail
+                    if #available(iOS 26.0, *), SpeechFailure.canTryModernOfflineEngine(domain:value.domain,code:value.code) {
+                        self.retryWithModernEngine(id:id,token:token,legacyReason:reason)
+                    } else {
+                        self.fail(id,"Recognition failed. Audio retained. "+reason)
+                    }
+                }
+            }
+        }
+    }
+    private func finishTranscript(_ id:UUID, raw:String) {
+        let text = raw.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !text.isEmpty else { fail(id,"No speech was recognised. Try again from History.");return }
+        let formatted=Cleaner.format(text,preferences:selectedPreferences,vocabulary:selectedVocabulary)
+        change(id){$0.raw=text;$0.text=formatted;$0.status = .complete;$0.note=""}
+        cleanup();phase="Ready"
+    }
+
+    // iOS 26's DictationTranscriber uses Apple's local speech models, never server
+    // speech recognition. Retry from the original audio, not the partial legacy chunks.
+    @available(iOS 26.0, *)
+    private func retryWithModernEngine(id:UUID,token:UUID,legacyReason:String) {
+        guard generation==token, activeID==id, modernTask==nil,
+              let item=journal.entries.first(where:{$0.id==id}),let url=audioURL(item) else { return }
+        timeout?.cancel();timeout=nil
+        recognition?.cancel(); recognition=nil; recognizer=nil
+        // Invalidate every legacy callback before starting another engine.
+        let modernToken=UUID();generation=modernToken
+        progressText="Preparing offline recognition"
+        let download=allowAssetDownload
+        // This timeout covers model preparation and short clips. Longer recordings
+        // receive a bounded allowance proportional to their existing duration.
+        let seconds = min(900,max(150,item.duration*2+120))
+        let work=DispatchWorkItem{[weak self] in
+            Task { @MainActor in
+                guard let self,self.generation==modernToken,self.activeID==id else{return}
+                self.fail(id,"Offline recognition timed out. Audio retained. Try reprocessing from History.")
+            }
+        }
+        timeout=work;DispatchQueue.main.asyncAfter(deadline:.now()+seconds,execute:work)
+        modernTask=Task { [weak self] in
+            guard let self else{return}
+            do {
+                let raw=try await ModernOfflineSpeech.transcribe(url:url, locale:Locale(identifier:item.locale),
+                    vocabulary:Array(self.selectedVocabulary.map(\.spoken).prefix(100)), allowAssetDownload:download)
+                guard self.generation==modernToken,self.activeID==id,!Task.isCancelled else{return}
+                self.modernTask=nil
+                self.finishTranscript(id,raw:raw)
+            } catch {
+                guard self.generation==modernToken,self.activeID==id,!Task.isCancelled else{return}
+                self.modernTask=nil
+                #if DEBUG
+                let value=error as NSError
+                let detail=" [\(value.domain)/\(value.code)]"
+                #else
+                let detail=""
+                #endif
+                self.fail(id,"Offline recognition failed. Audio retained. "+legacyReason+" / "+error.localizedDescription+detail)
             }
         }
     }
@@ -230,6 +308,7 @@ import UIKit
     }
     private func cleanup() {
         generation=UUID();timeout?.cancel();timeout=nil
+        modernTask?.cancel();modernTask=nil;allowAssetDownload=false
         recognition?.cancel();recognition=nil;recognizer=nil
         if let temporary { try? FileManager.default.removeItem(at:temporary) }
         temporary=nil;pendingSegments=[];results=[];progressText="";activeID=nil

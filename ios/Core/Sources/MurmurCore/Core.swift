@@ -77,3 +77,11 @@ enum Cleaner {
         return regex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: NSRegularExpression.escapedTemplate(for: replacement))
     }
 }
+
+// Apple documents these local model/initialization failures. Do not retry
+// cancellation, denied permission, or arbitrary errors using another engine.
+enum SpeechFailure {
+    static func canTryModernOfflineEngine(domain: String, code: Int) -> Bool {
+        domain == "kLSRErrorDomain" && [102,201,300].contains(code)
+    }
+}

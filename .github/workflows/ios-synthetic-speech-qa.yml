@@ -17,6 +17,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Verify fictional evidence gates
         run: PYTHONDONTWRITEBYTECODE=1 python3 ios/Smoke/test_speech_evidence.py
+      - name: Native offline fallback gate tests
+        run: swift test --package-path ios/Core
       - name: Generate project
         run: |
           if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi

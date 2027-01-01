@@ -94,7 +94,8 @@ struct TranscriptCard:View {
                     ShareLink(item:url){Label("WAV",systemImage:"square.and.arrow.up")}.disabled(store.activeID==item.id)
                     Spacer()
                 }.buttonStyle(.bordered)
-                Button {store.retry(item.id)} label:{Label("Reprocess saved audio",systemImage:"arrow.clockwise")}.disabled(store.busy)
+                Button {store.retry(item.id,prepareOfflineModel:true)} label:{Label("Reprocess saved audio",systemImage:"arrow.clockwise")}.disabled(store.busy)
+                Text("If needed, reprocessing prepares Apple's offline language model on iOS 26 or later. Your recorded audio stays on this device.").font(.caption).foregroundStyle(.secondary)
             }
             if !item.raw.isEmpty {DisclosureGroup("Raw recognition"){Text(item.raw).font(.callout).textSelection(.enabled)}}
         }.padding(18).background(.thinMaterial,in:RoundedRectangle(cornerRadius:20))

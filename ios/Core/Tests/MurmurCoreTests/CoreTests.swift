@@ -17,6 +17,12 @@ final class CoreTests: XCTestCase {
         var prefs = Preferences(); prefs.locale = "fr-FR"; prefs.style = .polished
         XCTAssertEqual(Cleaner.format("bonjour comma", preferences:prefs, vocabulary:[]), "Bonjour comma.")
     }
+    func testOfflineFallbackOnlyForDocumentedLocalModelFailures() {
+        for code in [102,201,300] { XCTAssertTrue(SpeechFailure.canTryModernOfflineEngine(domain:"kLSRErrorDomain",code:code)) }
+        for code in [301,1700,1110,203] { XCTAssertFalse(SpeechFailure.canTryModernOfflineEngine(domain:"kLSRErrorDomain",code:code)) }
+        XCTAssertFalse(SpeechFailure.canTryModernOfflineEngine(domain:"kAFAssistantErrorDomain",code:300))
+        XCTAssertFalse(SpeechFailure.canTryModernOfflineEngine(domain:"NSPOSIXErrorDomain",code:300))
+    }
     func testJournalRecoveryAndRoundTrip() throws {
         var journal = Journal(entries:[Dictation(locale:"en-GB"), Dictation(locale:"en-GB", status:.processing), Dictation(locale:"en-GB",text:"Keep me",status:.complete)])
         journal.recover()
