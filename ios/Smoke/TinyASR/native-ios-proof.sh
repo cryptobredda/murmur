@@ -51,12 +51,15 @@ stage simulator-select
 xcrun simctl list devices available -j > "$OUT/available-devices.json"
 SIM="$(python3 - "$OUT/available-devices.json" <<'PY'
 import json,sys
-for runtime, devices in sorted(json.load(open(sys.argv[1]))['devices'].items(),reverse=True):
-    if 'iOS-26-' not in runtime:continue
-    for name in ('iPhone 17 Pro Max','iPhone 16 Pro Max','iPhone 16 Plus','iPhone 15 Pro Max'):
-        for d in devices:
-            if d['name']==name and d.get('isAvailable',False): print(d['udid']);sys.exit(0)
-raise SystemExit('No supported iOS 26 simulator')
+def version(runtime):
+    return tuple(map(int,runtime.rsplit('iOS-',1)[-1].split('-'))) if 'iOS-' in runtime else (0,)
+for runtime, devices in sorted(json.load(open(sys.argv[1]))['devices'].items(),key=lambda pair: version(pair[0]),reverse=True):
+    if version(runtime)<(17,):continue
+    candidates=[d for d in devices if d['name'].startswith('iPhone') and d.get('isAvailable',False)]
+    if candidates:
+        candidates.sort(key=lambda d: ('Pro Max' in d['name'],d['name']),reverse=True)
+        print(candidates[0]['udid']);sys.exit(0)
+raise SystemExit('No supported iOS 17+ simulator')
 PY
 )"
 python3 "$HERE/../boot_simulator.py" "$SIM" "$OUT/boot.log"
@@ -69,10 +72,10 @@ INSTALLED="$(xcrun simctl get_app_container "$SIM" "$ID" app)"
 for _ in {1..120}; do [[ -s "$DATA/Documents/result.json" ]] && break;sleep 1;done
 [[ -s "$DATA/Documents/result.json" ]] || { stage no-result; exit 1; }
 cp "$DATA/Documents/result.json" "$OUT/native-result.json"
-python3 - "$HERE/.." "$OUT/fixture.json" "$OUT/native-result.json" "$INSTALLED/synthetic.wav" "$OUT/result.json" <<'PY'
+python3 - "$HERE/.." "$OUT/fixture.json" "$OUT/native-result.json" "$INSTALLED/synthetic.wav" "$DATA/Documents/retained.wav" "$OUT/result.json" <<'PY'
 import sys,json,pathlib,hashlib
 sys.path.insert(0,sys.argv[1]);from speech_evidence import word_error_rate
-f=json.load(open(sys.argv[2]));r=json.load(open(sys.argv[3]));r['reference']=f['reference'];r['WER']=word_error_rate(f['reference'],r.get('raw',''));r['sourceWavUnchanged']=hashlib.sha256(pathlib.Path(sys.argv[4]).read_bytes()).hexdigest()==f['sha256'];r['expectedFrames']=f['frames'];r['pass']=r.get('api')==10 and r.get('status')=='complete' and r.get('frames')==f['frames'] and r['sourceWavUnchanged'] and r['WER']<=.4
-pathlib.Path(sys.argv[5]).write_text(json.dumps(r,indent=2));print(json.dumps(r,indent=2));assert r['pass'],'Native English TinyASR feasibility failed; not a production integration'
+f=json.load(open(sys.argv[2]));r=json.load(open(sys.argv[3]));r['reference']=f['reference'];r['WER']=word_error_rate(f['reference'],r.get('raw',''));r['sourceWavUnchanged']=hashlib.sha256(pathlib.Path(sys.argv[4]).read_bytes()).hexdigest()==f['sha256'];retained=pathlib.Path(sys.argv[5]);r['retainedWavUnchanged']=retained.is_file() and hashlib.sha256(retained.read_bytes()).hexdigest()==f['sha256'];r['expectedFrames']=f['frames'];r['pass']=r.get('api')==10 and r.get('status')=='complete' and r.get('frames')==f['frames'] and r['sourceWavUnchanged'] and r['retainedWavUnchanged'] and r['WER']<=.4
+pathlib.Path(sys.argv[6]).write_text(json.dumps(r,indent=2));print(json.dumps(r,indent=2));assert r['pass'],'Native English TinyASR feasibility failed; not a production integration'
 PY
 stage native-qa-pass

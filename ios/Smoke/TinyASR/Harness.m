@@ -27,6 +27,13 @@ static NSDictionary *run(void) {
     NSBundle *bundle=NSBundle.mainBundle;
     NSString *asr=[bundle pathForResource:@"english" ofType:@"tzf"], *vad=[bundle pathForResource:@"silero_vad" ofType:@"onnx"], *wav=[bundle pathForResource:@"synthetic" ofType:@"wav"];
     if(!asr||!vad||!wav){r[@"error"]=@"Missing bundled QA fixture or model";return r;}
+    // Persist the original before opening the recogniser; errors must not discard it.
+    NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
+    NSURL *retained=[documents URLByAppendingPathComponent:@"retained.wav"];
+    NSError *copyError=nil;
+    if([NSFileManager.defaultManager fileExistsAtPath:retained.path] && ![NSFileManager.defaultManager removeItemAtURL:retained error:&copyError]){r[@"error"]=@"Could not reset QA-only retained file"; return r;}
+    if(![NSFileManager.defaultManager copyItemAtURL:[NSURL fileURLWithPath:wav] toURL:retained error:&copyError]){r[@"error"]=@"Could not retain original WAV"; return r;}
+    wav=retained.path;
     char nativeError[1024]={0};
     tinyasr_models *m=tinyasr_load_file(asr.fileSystemRepresentation,vad.fileSystemRepresentation,nativeError,sizeof(nativeError));
     if(!m){r[@"error"]=[NSString stringWithUTF8String:nativeError]?:@"Could not load model";return r;}
