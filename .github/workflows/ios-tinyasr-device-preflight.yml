@@ -18,14 +18,17 @@ jobs:
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 3
       - name: Verify exact store input and isolated Python 3.8
         run: |
           set -euo pipefail
           test "$(uname -m)" = arm64
-          test "$(git rev-parse HEAD^ )" = 9b5d4dcb7394ae575025d7a3ff6203ecf9d80281
+          git merge-base --is-ancestor 9b5d4dcb7394ae575025d7a3ff6203ecf9d80281 HEAD
+          git diff --quiet 9b5d4dcb7394ae575025d7a3ff6203ecf9d80281 HEAD -- . ":!.github/workflows/ios-tinyasr-device-preflight.yml"
           if ! command -v uv >/dev/null; then brew install uv; fi
           uv python install 3.8.20 --install-dir "$RUNNER_TEMP/murmur-python38" --no-bin --no-registry
-          PY38="$(find "$RUNNER_TEMP/murmur-python38" -type f -path '*/bin/python3.8' | head -1)"
+          PY38="$(UV_PYTHON_INSTALL_DIR="$RUNNER_TEMP/murmur-python38" uv python find 3.8.20 --managed-python --no-python-downloads)"
           test -x "$PY38"
           mkdir -p "$RUNNER_TEMP/python-shim"
           ln -s "$PY38" "$RUNNER_TEMP/python-shim/python3"
