@@ -38,7 +38,11 @@ def main(out):
                 n+=len(chunk)
                 if n>128*1024*1024:raise ValueError('decoded pack over limit')
                 f.write(chunk)
-        result['packs'][dst]={'compressedBytes':size,'compressedSHA256':digest,'rawBytes':raw.stat().st_size,'rawSHA256':hashlib.file_digest(raw.open('rb'),'sha256').hexdigest()}
+        # The EAS Xcode worker uses Python older than 3.11; use portable streaming SHA.
+        raw_digest=hashlib.sha256()
+        with raw.open('rb') as f:
+            while chunk:=f.read(1024*1024): raw_digest.update(chunk)
+        result['packs'][dst]={'compressedBytes':size,'compressedSHA256':digest,'rawBytes':raw.stat().st_size,'rawSHA256':raw_digest.hexdigest()}
     (out/'pins-verified.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
     print(json.dumps(result,indent=2))
 if __name__=='__main__':main(sys.argv[1])
