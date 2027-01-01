@@ -38,6 +38,7 @@ jobs:
             rustc --version
             swift test --package-path ios/Core
             PYTHONDONTWRITEBYTECODE=1 python3 ios/Smoke/test_speech_evidence.py
+            python3 -c 'from pathlib import Path; p=Path("ios/Smoke/TinyASR/prepare-product.sh"); p.write_bytes(p.read_bytes().replace(bytes([13,10]),bytes([10])))'
             bash ios/Smoke/TinyASR/prepare-product.sh
             if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
             cd ios
