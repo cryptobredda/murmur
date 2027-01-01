@@ -25,6 +25,7 @@ targets:
       path: Murmur/Info.plist
       properties:
         CFBundleDisplayName: Murmur
+        CFBundleIdentifier: "$(PRODUCT_BUNDLE_IDENTIFIER)"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSMicrophoneUsageDescription: Murmur records only when you start a dictation and keeps your recordings in this app.

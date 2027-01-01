@@ -43,7 +43,7 @@ jobs:
             if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
             cd ios
             xcodegen generate
-            python3 -c 'import plistlib; p=plistlib.load(open("Murmur/Info.plist","rb")); assert p["CFBundleShortVersionString"]=="$(MARKETING_VERSION)" and p["CFBundleVersion"]=="$(CURRENT_PROJECT_VERSION)", (p.get("CFBundleShortVersionString"),p.get("CFBundleVersion"))'
+            python3 -c 'import plistlib; p=plistlib.load(open("Murmur/Info.plist","rb")); assert p["CFBundleIdentifier"]=="$(PRODUCT_BUNDLE_IDENTIFIER)" and p["CFBundleShortVersionString"]=="$(MARKETING_VERSION)" and p["CFBundleVersion"]=="$(CURRENT_PROJECT_VERSION)", (p.get("CFBundleIdentifier"),p.get("CFBundleShortVersionString"),p.get("CFBundleVersion"))'
             settings="$(mktemp)"
             xcodebuild -project Murmur.xcodeproj -scheme Murmur -sdk iphoneos -destination 'generic/platform=iOS' -showBuildSettings -configuration Release > "$settings"
             grep -F 'PRODUCT_BUNDLE_IDENTIFIER = xyz.zyralabs.murmur' "$settings"
