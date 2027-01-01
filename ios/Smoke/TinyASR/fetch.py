@@ -29,7 +29,7 @@ def main(out):
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:list(ex.map(file,rows))
     result={'sourceCommit':UPSTREAM,'sourceFilesVerified':len(rows),'modelRevision':MODEL,'packs':{}}
     for gz,(size,digest,dst) in PACKS.items():
-        data=read_exact(f'https://huggingface.co/TelegramMessenger/TinyASR/resolve/{MODEL}/{gz}',size)
+        data=read_exact(f'https://huggingface.co/TelegramMessenger/TinyASR/resolve/{MODEL}/models/{gz}',size)
         assert hashlib.sha256(data).hexdigest()==digest,gz
         z=out/gz;z.write_bytes(data); raw=out/dst
         with gzip.open(z,'rb') as inp,raw.open('wb') as f:
