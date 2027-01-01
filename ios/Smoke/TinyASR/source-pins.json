@@ -1,0 +1,127 @@
+[
+  {
+    "path": "Cargo.toml",
+    "sha": "23592e87e9ab4211b50490d267fc4fa648f87811",
+    "size": 789
+  },
+  {
+    "path": "LICENSE",
+    "sha": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+    "size": 11358
+  },
+  {
+    "path": "README.md",
+    "sha": "5122c5fb4aba4723808c165992cb29b6c7f5e9a8",
+    "size": 27010
+  },
+  {
+    "path": "include/tinyasr.h",
+    "sha": "2e97db74fb34a57ca76f9f52c70d263620d5b6be",
+    "size": 12693
+  },
+  {
+    "path": "include/tinylid.h",
+    "sha": "67c2980ec9ce21c59df2096e2b38519986e9a090",
+    "size": 6956
+  },
+  {
+    "path": "src/compat.rs",
+    "sha": "6edbe2439ea19afc8a26198aed9edf8c0469f93d",
+    "size": 4132
+  },
+  {
+    "path": "src/context.rs",
+    "sha": "b2074108a458ccb72cc081a052d439627b46e844",
+    "size": 23069
+  },
+  {
+    "path": "src/fbank.rs",
+    "sha": "febdeb0d80c9489d33a816bfc0523607b5438e20",
+    "size": 6842
+  },
+  {
+    "path": "src/ffi.rs",
+    "sha": "4d4f8ccce059ad3fd35fedaa4b094930252cb615",
+    "size": 22087
+  },
+  {
+    "path": "src/file.rs",
+    "sha": "d76166887bea0dc462dc1fec28fe70b1820d5095",
+    "size": 19786
+  },
+  {
+    "path": "src/kernels.rs",
+    "sha": "3d3684f215f753a8c4ac26c3e48bd6531633c454",
+    "size": 286732
+  },
+  {
+    "path": "src/lib.rs",
+    "sha": "1928d3049158f03fb7bf11316b6bd689fd520e86",
+    "size": 13293
+  },
+  {
+    "path": "src/lid/ffi.rs",
+    "sha": "10804f66b676f3252448dc6c2235b66fd9039ec5",
+    "size": 12623
+  },
+  {
+    "path": "src/lid/gemm.rs",
+    "sha": "41661ef2802f53588dac1a25635dc020cdecfa0d",
+    "size": 9801
+  },
+  {
+    "path": "src/lid/mod.rs",
+    "sha": "9b950bfff36681bcf38ba99db072c9ab967539eb",
+    "size": 49462
+  },
+  {
+    "path": "src/model.rs",
+    "sha": "e75ef197db085823880ec1394394c24fb121fc4e",
+    "size": 115071
+  },
+  {
+    "path": "src/no_std_runtime.rs",
+    "sha": "5ff1bd27becf34e61c227847e67ee68bc4b36775",
+    "size": 2397
+  },
+  {
+    "path": "src/onnx.rs",
+    "sha": "6835a91c979cbbdaa8c4d21573bd27d5ddd08d4f",
+    "size": 9121
+  },
+  {
+    "path": "src/par.rs",
+    "sha": "d76c87d8bf20d4d2eba91fb5dd18155aaff2ded6",
+    "size": 21490
+  },
+  {
+    "path": "src/pool.rs",
+    "sha": "919ac62a427ff66c772b49bfcdb0d8f0532cdf85",
+    "size": 4407
+  },
+  {
+    "path": "src/session.rs",
+    "sha": "21ba6570779dc511cde440abbad5007941c735fe",
+    "size": 32793
+  },
+  {
+    "path": "src/text.rs",
+    "sha": "6359e554c5b568146d430256ee97fc419bdcf20a",
+    "size": 15110
+  },
+  {
+    "path": "src/tinypar.rs",
+    "sha": "d4dd3a7f6eaea9dea96283702713bf1239bc37ac",
+    "size": 45375
+  },
+  {
+    "path": "src/vad.rs",
+    "sha": "2acc62ea2a3d7727bbe1dcefd0de54e8db82f739",
+    "size": 5859
+  },
+  {
+    "path": "src/zapformer.rs",
+    "sha": "7a54c7270b1f40f0f43ee1199f187bddc9e7bab5",
+    "size": 31631
+  }
+]
