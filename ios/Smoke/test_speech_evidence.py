@@ -1,4 +1,8 @@
+import io
 import json
+import subprocess
+from unittest.mock import patch
+from boot_simulator import BOOT_TIMEOUT, boot_simulator
 import struct
 import tempfile
 import unittest
@@ -66,5 +70,40 @@ class SpeechEvidenceTests(unittest.TestCase):
         self.audio.write_bytes(self.audio.read_bytes() + b"x")
         with self.assertRaises(ValueError): result(self.journal,self.fixture,"ID",0,self.out)
         self.assertFalse(json.loads(self.out.read_text())["sourceWavUnchanged"])
+class SimulatorBootTests(unittest.TestCase):
+    def test_finished_boot_does_not_require_appearance(self):
+        with patch("boot_simulator.subprocess.run", side_effect=[
+            subprocess.CompletedProcess([], 0), subprocess.CompletedProcess([], 0)
+        ]) as run:
+            self.assertEqual(boot_simulator("device", io.StringIO()), 0)
+            self.assertEqual(run.call_count, 2)
+            self.assertEqual(run.call_args.args[0], ["xcrun", "simctl", "bootstatus", "device", "-b"])
+            self.assertEqual(run.call_args.kwargs["timeout"], BOOT_TIMEOUT)
+            self.assertNotIn("appearance", str(run.call_args_list))
+
+    def test_boot_timeout_remains_infrastructure_failure(self):
+        log = io.StringIO()
+        with patch("boot_simulator.subprocess.run", side_effect=[
+            subprocess.CompletedProcess([], 0),
+            subprocess.TimeoutExpired(["bootstatus"], BOOT_TIMEOUT)
+        ]):
+            self.assertEqual(boot_simulator("device", log), 75)
+            self.assertIn("TimeoutExpired", log.getvalue())
+
+    def test_already_booted_exact_device_accepted(self):
+        with patch("boot_simulator.subprocess.run", side_effect=[
+            subprocess.CompletedProcess([], 1), subprocess.CompletedProcess([], 0)
+        ]), patch("boot_simulator.subprocess.check_output",
+                  return_value=b'{"devices":{"runtime":[{"udid":"device"}]}}'):
+            self.assertEqual(boot_simulator("device", io.StringIO()), 0)
+
+    def test_wrong_device_rejected(self):
+        with patch("boot_simulator.subprocess.run",
+                   return_value=subprocess.CompletedProcess([], 1)) as run, patch(
+                       "boot_simulator.subprocess.check_output",
+                       return_value=b'{"devices":{"runtime":[{"udid":"other"}]}}'):
+            self.assertEqual(boot_simulator("device", io.StringIO()), 75)
+            self.assertEqual(run.call_count, 1)
+
 if __name__ == "__main__":
     unittest.main()

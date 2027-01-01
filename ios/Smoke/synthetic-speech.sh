@@ -38,26 +38,7 @@ ID="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")"
 stage "build-verified"
 # Bound boot so runner cancellation cannot be confused with app failure.
 stage "boot-start"
-python3 - "$UDID" "$OUT/boot.log" <<'PY'
-import subprocess, sys
-udid, path = sys.argv[1:]
-with open(path, "w") as log:
-    def run(args, timeout, check=True):
-        print("+", " ".join(args), file=log, flush=True)
-        return subprocess.run(args, stdout=log, stderr=subprocess.STDOUT,
-                              timeout=timeout, check=check)
-    try:
-        boot = run(["xcrun","simctl","boot",udid], 30, check=False)
-        if boot.returncode != 0:
-            data = subprocess.check_output(["xcrun","simctl","list","devices","booted","-j"], timeout=20)
-            import json
-            assert any(d["udid"] == udid for ds in json.loads(data)["devices"].values() for d in ds)
-        run(["xcrun","simctl","bootstatus",udid,"-b"], 180)
-        run(["xcrun","simctl","ui",udid,"appearance","light"], 30)
-    except (subprocess.TimeoutExpired, subprocess.CalledProcessError, AssertionError) as e:
-        print("Boot infrastructure failure:", type(e).__name__, file=log, flush=True)
-        raise SystemExit(75)
-PY
+python3 Smoke/boot_simulator.py "$UDID" "$OUT/boot.log"
 stage "boot-verified"
 stage "install-start"
 xcrun simctl install "$UDID" "$APP"

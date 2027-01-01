@@ -2,7 +2,7 @@ name: iOS synthetic speech functional QA
 on:
   push:
     branches: [qa/ios-speech-preflight-20261230]
-    paths: [ios/Smoke/synthetic-speech.sh, ios/Smoke/speech_evidence.py, ios/Smoke/test_speech_evidence.py, ios/UITests/MurmurSpeechFixtureTests.swift, .github/workflows/ios-synthetic-speech-qa.yml]
+    paths: [ios/Smoke/synthetic-speech.sh, ios/Smoke/boot_simulator.py, ios/Smoke/speech_evidence.py, ios/Smoke/test_speech_evidence.py, ios/UITests/MurmurSpeechFixtureTests.swift, .github/workflows/ios-synthetic-speech-qa.yml]
 permissions:
   contents: read
 concurrency:
