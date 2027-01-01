@@ -79,6 +79,13 @@ if test -d "$OUT/speech.xcresult"; then
 fi
 DATA="$(xcrun simctl get_app_container "$UDID" "$ID" data)"
 JOURNAL="$DATA/Library/Application Support/Murmur/journal.json"
+# Debug synthetic app only: metadata contains locale, assets and formats, no text/audio.
+if test -f "$DATA/tmp/murmur-synthetic-format.jsonl"; then
+  cp "$DATA/tmp/murmur-synthetic-format.jsonl" "$OUT/format-diagnostic.log"
+  cat "$OUT/format-diagnostic.log"
+else
+  echo "No modern fallback format diagnostic available" > "$OUT/format-diagnostic.log"
+fi
 stage "native-recognition-returned status=$status"
 python3 Smoke/speech_evidence.py result "$JOURNAL" "$OUT/fixture.json" "$UUID" "$status" "$OUT/result.json"
 stage "native-recognition-verified"

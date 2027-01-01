@@ -11,6 +11,7 @@ final class MurmurSpeechFixtureTests: XCTestCase {
     @MainActor func testSyntheticSavedAudioRecognition() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
+        app.launchEnvironment["MURMUR_SYNTHETIC_QA"] = "1"
         app.launch()
         XCTAssertTrue(app.buttons["Start dictating"].waitForExistence(timeout: 15))
         app.tabBars.buttons["History"].tap()
