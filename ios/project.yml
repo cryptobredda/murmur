@@ -25,6 +25,8 @@ targets:
       path: Murmur/Info.plist
       properties:
         CFBundleDisplayName: Murmur
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSMicrophoneUsageDescription: Murmur records only when you start a dictation and keeps your recordings in this app.
         NSSpeechRecognitionUsageDescription: Murmur converts your recording to text using supported on-device Apple speech recognition; it does not fall back to a network transcription service.
         UILaunchScreen: {}
