@@ -43,3 +43,17 @@ test('Ultra uses a separate pinned Parakeet bundle with a shared tokenizer and i
     assert.ok(file.url.includes('/'+ultra.conversion_revision+'/'));
   }
 });
+
+test('TinyASR pins the speech, VAD and language identification files in both forms', async () => {
+  const {tinyasr} = JSON.parse(await readFile(new URL('../android/app/src/main/assets/native-models.json', import.meta.url), 'utf8'));
+  assert.equal(tinyasr.version, 10);
+  assert.equal(tinyasr.engine, 'tinyasr');
+  assert.equal(tinyasr.source, 'https://huggingface.co/TelegramMessenger/TinyASR');
+  assert.deepEqual(tinyasr.files.map(f => f.name), ['en-ru-uk.tzf.gz', 'silero_vad.onnx.gz', 'tinylid.bin.gz']);
+  assert.equal(tinyasr.files.reduce((sum,f) => sum + f.size, 0), 39215792);
+  assert.equal(tinyasr.files.reduce((sum,f) => sum + f.unpacked_size, 0), 44904906);
+  for (const f of tinyasr.files) {
+    assert.equal(f.url, tinyasr.source + '/resolve/e536ec4abc61625b162a37275b9bdb6b23c1cc5d/models/' + f.name);
+    assert.match(f.unpacked_checksum, /^[a-f0-9]{64}$/);
+  }
+});

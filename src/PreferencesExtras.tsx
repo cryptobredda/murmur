@@ -155,7 +155,7 @@ export function PreferencesExtras({
           <h2>Speak naturally</h2>
           <Mic size={19} />
         </div>
-        <div className="setting-row"><div><h3>Recognition accuracy</h3><p>Accurate uses a wider Parakeet word search when you have personal dictionary terms. Without saved terms it keeps the original decoder. Fast always uses the original decoder.</p></div>
+        <div className="setting-row"><div><h3>Recognition accuracy</h3><p>{settings.localModel === "tinyasr" ? "Accurate considers more word choices and uses personal dictionary hints. Fast uses a single choice at each step." : "Accurate uses a wider Parakeet word search when you have personal dictionary terms. Without saved terms it keeps the original decoder. Fast always uses the original decoder."}</p></div>
           <select aria-label="Recognition accuracy" value={settings.recognitionMode} onChange={event=>void update({recognitionMode:event.target.value as Settings["recognitionMode"]})}><option value="accurate">Accurate</option><option value="fast">Fast</option></select>
         </div>
         <div className="setting-row"><div><h3>English spelling</h3><p>Applies to English dictation. Your dictionary, snippets and code keep their spelling.</p></div>
@@ -413,7 +413,7 @@ export function PreferencesExtras({
           </div>
         )}
       </section>
-      <section className="settings-panel panel"><div className="panel-heading"><h2>About Murmur</h2></div><div className="setting-row"><div><h3>Developed by Zyralabs</h3><p><a href="mailto:info@zyralabs.xyz">info@zyralabs.xyz</a></p><p><a href="https://github.com/cryptobredda/murmur/blob/release/british-english-store/store/privacy-policy.md" target="_blank" rel="noreferrer">Privacy policy</a>{" · "}<a href="https://github.com/cryptobredda/murmur/blob/feature/parakeet-ultra/MODEL-NOTICES.md" target="_blank" rel="noreferrer">Model and runtime licences</a></p></div></div></section>
+      <section className="settings-panel panel"><div className="panel-heading"><h2>About Murmur</h2></div><div className="setting-row"><div><h3>Developed by Zyralabs</h3><p><a href="mailto:info@zyralabs.xyz">info@zyralabs.xyz</a></p><p><a href="https://github.com/cryptobredda/murmur/blob/release/british-english-store/store/privacy-policy.md" target="_blank" rel="noreferrer">Privacy policy</a>{" · "}<a href="https://github.com/cryptobredda/murmur/blob/main/MODEL-NOTICES.md" target="_blank" rel="noreferrer">Model and runtime licences</a></p></div></div></section>
     </>
   );
 }

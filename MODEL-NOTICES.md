@@ -2,6 +2,12 @@
 
 Murmur offers separately downloaded models. This APK bundles inference runtimes, not the model weights. Murmur modifies the execution and editing pipeline; it is not endorsed by the model publishers.
 
+## Telegram TinyASR, INT4
+
+[TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR/tree/e536ec4abc61625b162a37275b9bdb6b23c1cc5d) supplies the API v10 English, Russian and Ukrainian pack, TinyLID and Silero VAD. Murmur downloads 39,215,792 bytes and unpacks 44,904,906 bytes without modifying model weights. The Android catalogue pins sizes and SHA-256 digests for both forms. No other language packs or paragraph model are included.
+
+The [tinyasr runtime](https://github.com/dkaraush/tinyasr/tree/caecfc07cc1ebc5cc13337642ae7641c56455a6d) and Telegram models use Apache 2.0. Murmur builds the upstream C API from source and adds a separate Android JNI bridge. [Silero VAD](https://github.com/snakers4/silero-vad) is MIT licensed, copyright 2020-present Silero Team. Both licences are included under `assets/licenses/tinyasr/`. Telegram credits [ESPnet YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (CC BY 3.0) as a primary training source.
+
 ## Moondream Parakeet Ultra, INT8 ONNX
 
 Creator of the further-trained model: Moondream, based on NVIDIA Parakeet TDT 0.6B v3. Source: https://huggingface.co/moondream/parakeet-ultra at revision `73175eb7aeb0d82f1e2a6b53b3aabc10a90bcd0b`.

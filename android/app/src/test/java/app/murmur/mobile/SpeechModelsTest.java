@@ -10,7 +10,7 @@ public class SpeechModelsTest {
             assertTrue(SpeechModels.isSupported(model));
             assertTrue(SpeechModels.isParakeet(model));
         }
-        for (String model : new String[]{"nemotron-multilingual", "nemotron-en"}) {
+        for (String model : new String[]{"tinyasr", "nemotron-multilingual", "nemotron-en"}) {
             assertTrue(SpeechModels.isSupported(model));
             assertFalse(SpeechModels.isParakeet(model));
         }

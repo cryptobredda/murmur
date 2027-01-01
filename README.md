@@ -23,7 +23,7 @@ Murmur is a free, independent alternative to subscription voice typing tools suc
 
 **No Murmur account. No subscription. No local word quota.** Local dictation works offline after the models download. Optional cloud providers use your credentials and may charge for usage.
 
-**Status:** Android tester update, `0.10.0`, by **Zyralabs**. Parakeet Ultra is recommended for new installations. Existing users keep their chosen model until they download and use another. [Ultra changes and publishing handoff](docs/ULTRA-UPDATE.md) · [Build from source](docs/BUILDING.md) · [Play Store pack](store/README.md). Prebuilt APKs appear on [Releases](https://github.com/cryptobredda/murmur/releases) when the maintainer publishes them. The iOS app remains deferred.
+**Status:** Android tester update, `0.11.0`, by **Zyralabs**. Parakeet Ultra is recommended for new installations. Existing users keep their chosen model until they download and use another. [Try Telegram TinyASR](#local-models) · [Build from source](docs/BUILDING.md) · [Play Store pack](store/README.md). Prebuilt APKs appear on [Releases](https://github.com/cryptobredda/murmur/releases) when the maintainer publishes them. The iOS app remains deferred.
 
 ## Take a look
 
@@ -98,11 +98,14 @@ All model setup happens in the app. No manual model-file downloads or transfers.
 | --- | --- | --- | --- |
 | Recommended speech-to-text | Moondream Parakeet Ultra, INT8 | Sherpa-ONNX, CPU | Approximately 671 MB |
 | Original speech-to-text | NVIDIA Parakeet TDT 0.6B v3, INT8 | Sherpa-ONNX, CPU | Approximately 670 MB |
+| Compact speech trial | Telegram TinyASR, INT4 (English, Russian, Ukrainian) | tinyasr, CPU | Approximately 39 MB |
 | Experimental multilingual speech | Nemotron 3.5 ASR Streaming 0.6B, Q8 | NeMo-Speech.cpp, CPU | Approximately 742 MB |
 | Experimental English speech | Nemotron Speech Streaming English 0.6B, Q8 | NeMo-Speech.cpp, CPU | Approximately 700 MB |
 | Optional offline readback | Piper Alba medium, British English | Sherpa-ONNX VITS, CPU | Approximately 64 MB |
 | Optional AI writing | Qwen3 1.7B, INT4 | LiteRT-LM, GPU with CPU fallback | Approximately 977 MB |
 | Lightweight writing | Smart cleanup | Built-in rules | None |
+
+Choose **Models → TinyASR → Download and use** to try the compact pack. It includes offline speech and language detection. Pick **English (UK)** to skip detection and select **British English** for spelling. TinyASR uses the same English recognizer for both English options. Choose **Models → Compare models with a saved recording** to try downloaded models on identical audio without rewriting or replacing the original transcript.
 
 Parakeet provides punctuation/capitalization and supports **25 European languages**: Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish, and Ukrainian.
 
@@ -112,7 +115,8 @@ Ultra and the original Parakeet use separate downloads, so existing users can ke
 
 | Setup | Practical recommendation |
 | --- | --- |
-| Speech + Smart cleanup | **8 GB RAM**, **1.5 GB free storage** before download |
+| TinyASR + Smart cleanup | Allow **100 MB free** for setup, about **45 MB** installed |
+| Parakeet or Nemotron + Smart cleanup | **8 GB RAM**, **1.5 GB free storage** before download |
 | Speech + Qwen3 writing | **12 GB RAM**, **3 GB free storage** before downloads |
 | Android / processor | **Android 13+**, ARM64 Snapdragon 8-series, Dimensity 8000/9000-series or comparable processor |
 | Installation minimum | Android 8 / API 26 and ARM64 |
@@ -132,6 +136,7 @@ Microphone access captures dictation; accessibility identifies supported fields 
 ```sh
 git clone https://github.com/cryptobredda/murmur.git
 cd murmur
+rustup target add aarch64-linux-android
 npm ci
 npm test
 npm run build
@@ -140,7 +145,7 @@ cd android
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
 
-Requires Node.js 22+, Git, JDK 21, Android SDK 36, NDK 28.2.13676358 and CMake 3.31.6. Output: `android/app/build/outputs/apk/debug/app-debug.apk`. Debug builds use your local signing key; updating an installed APK requires the same key. [Build guide →](docs/BUILDING.md)
+Requires Node.js 22+, Git, Rust stable with Cargo, JDK 21, Android SDK 36, NDK 28.2.13676358 and CMake 3.31.6. Output: `android/app/build/outputs/apk/debug/app-debug.apk`. Debug builds use your local signing key; updating an installed APK requires the same key. [Build guide →](docs/BUILDING.md)
 
 Device reports, language feedback, docs, and focused contributions are welcome. Keep examples free of personal data. [Contributing →](CONTRIBUTING.md)
 
@@ -158,7 +163,7 @@ Device reports, language feedback, docs, and focused contributions are welcome. 
 
 ## Credits and licence
 
-App source: [MIT](LICENSE). Separately downloaded model weights retain their own licences: Parakeet **CC BY 4.0**, Qwen3 **Apache-2.0**, multilingual Nemotron **OpenMDW 1.1**, English Nemotron **NVIDIA Open Model License**; the Piper Alba voice card credits a **CC BY 4.0** dataset. [MODEL-NOTICES.md](MODEL-NOTICES.md) records creators and quantized conversions. Sherpa-ONNX, LiteRT-LM and NeMo-Speech.cpp use Apache-2.0; Piper's eSpeak NG phonemizer is **GPL-3.0**, with corresponding source links and notices in the model guide. The MIT app-source licence does not override third-party binary obligations. React/Lucide retain upstream licences; bundled DM Sans/Manrope fonts include SIL Open Font License files in `public/fonts/`.
+App source: [MIT](LICENSE). Separately downloaded model weights retain their own licences: Parakeet **CC BY 4.0**, TinyASR and Qwen3 **Apache-2.0**, Silero VAD **MIT**, multilingual Nemotron **OpenMDW 1.1**, English Nemotron **NVIDIA Open Model License**; the Piper Alba voice card credits a **CC BY 4.0** dataset. [MODEL-NOTICES.md](MODEL-NOTICES.md) records creators and quantized conversions. Sherpa-ONNX, LiteRT-LM and NeMo-Speech.cpp use Apache-2.0; Piper's eSpeak NG phonemizer is **GPL-3.0**, with corresponding source links and notices in the model guide. The MIT app-source licence does not override third-party binary obligations. React/Lucide retain upstream licences; bundled DM Sans/Manrope fonts include SIL Open Font License files in `public/fonts/`.
 
 Developed by **Zyralabs** · Support/privacy: **info@zyralabs.xyz** · [Android privacy policy](store/privacy-policy.md).
 

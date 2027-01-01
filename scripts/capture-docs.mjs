@@ -35,7 +35,7 @@ try {
     const demo = window.murmurDemo = { cached: JSON.parse(localStorage.getItem('murmur-demo-cache') || '["parakeet-ultra"]'), files: {}, jobs: {}, recording: false, clip: '', sequence: 0 };
     const job = value => { const id = `demo-${++demo.sequence}`; demo.jobs[id] = value; return id; };
     window.MurmurAndroid = {
-      getLaunchContext: () => JSON.stringify({ version: '0.10.0-test' }),
+      getLaunchContext: () => JSON.stringify({ version: '0.11.0-test' }),
       deviceInfo: () => JSON.stringify({ model: 'Android demo device', androidVersion: '16', sdk: 36, ramBytes: 12 * 2 ** 30, freeStorageBytes: 32e9, arm64: true, soc: 'Demo ARM64' }),
       accessibilityEnabled: () => true, configureOverlay: () => {}, configureOverlayAppearance: () => {}, overlayStatus: () => JSON.stringify({ pausedUntil: 0 }), resumeOverlay: () => {},
       backgroundBusy: () => false, pauseBackgroundEngine: () => {}, resumeBackgroundEngine: () => {},

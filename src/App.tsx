@@ -2307,7 +2307,7 @@ function App() {
                   </strong>
                   <p>
                     {dictionaryTab === "words"
-                      ? "Give a name or term its correct spelling. Accurate Parakeet recognition uses these terms as hints. Saved replacements also fix the phrase you specify."
+                      ? "Give a name or term its correct spelling. Parakeet and TinyASR can use these terms as hints in Accurate mode. Saved replacements also fix the phrase you specify."
                       : "Create a phrase like “my email signature” and expand it into your saved text."}{" "}
                     These apply in Natural and Polished styles.
                   </p>
@@ -2939,6 +2939,9 @@ function App() {
             </p>
             <p>
               Parakeet TDT v3 by <a href="https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3" target="_blank" rel="noreferrer">NVIDIA</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. The INT8 ONNX conversion is by csukuangfj; Murmur does not fine-tune the weights.
+            </p>
+            <p>
+              <a href="https://huggingface.co/TelegramMessenger/TinyASR" target="_blank" rel="noreferrer">TinyASR</a> by Telegram includes TinyLID for language detection (Apache 2.0) and Silero VAD for speech detection (MIT).
             </p>
             <p>
               Qwen3 1.7B by the Qwen team, Alibaba Cloud, with Google’s LiteRT INT4 conversion. Qwen3, LiteRT-LM and Sherpa-ONNX use Apache 2.0 licenses. ONNX Runtime uses the MIT license.

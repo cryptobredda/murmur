@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0 — Telegram TinyASR for Android testers
+
+- Try the optional 39 MB English, Russian and Ukrainian pack in onboarding or Models. Parakeet Ultra remains the default. Existing model selections and recordings stay in place.
+- Detect the language offline, or choose one explicitly. Accurate mode uses a four-path search and personal vocabulary hints. Fast mode uses greedy decoding.
+- Compare TinyASR with other downloaded models on one saved recording. Cancel or retry without deleting the audio.
+
 ## 0.10.1 — floating shortcut repair
 
 - Fix the crash when a drag crosses the screen midpoint: keep the microphone and cancel button attached instead of rebuilding their parent during touch dispatch.

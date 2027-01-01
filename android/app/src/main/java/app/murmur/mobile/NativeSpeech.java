@@ -20,6 +20,7 @@ final class NativeSpeech {
     private final Map<String,Job> jobs=new ConcurrentHashMap<>(), live=new ConcurrentHashMap<>();
     private ParakeetRecognizer parakeet;
     private NemotronRecognizer nemotron;
+    private TinyAsrRecognizer tiny;
     private String loaded="";
     private String loadedOptions="";
     static final class Job {
@@ -50,11 +51,22 @@ final class NativeSpeech {
         if(!catalog.has(model))throw new IllegalArgumentException("Unknown native speech model.");
         return new File(context.getFilesDir(),"speech-models/"+model);
     }
+    private File installedFile(File root, JSONObject spec) throws Exception {
+        String name = spec.getString("name");
+        if (spec.has("unpacked_size")) {
+            if (!name.endsWith(".gz")) throw new IOException("Invalid model archive.");
+            name = name.substring(0, name.length() - 3);
+        }
+        return ModelFiles.resolve(root, name);
+    }
+    private long installedSize(JSONObject spec) throws JSONException {
+        return spec.getLong(spec.has("unpacked_size") ? "unpacked_size" : "size");
+    }
     boolean present(String model) {
         try {
             File root=directory(model);if(!new File(root,"verified-v1").isFile())return false;
             JSONArray files=spec(model).getJSONArray("files");
-            for(int i=0;i<files.length();i++){JSONObject f=files.getJSONObject(i);if(ModelFiles.resolve(root,f.getString("name")).length()!=f.getLong("size"))return false;}
+            for(int i=0;i<files.length();i++){JSONObject f=files.getJSONObject(i);if(installedFile(root,f).length()!=installedSize(f))return false;}
             return true;
         }catch(Exception e){return false;}
     }
@@ -62,11 +74,11 @@ final class NativeSpeech {
         JSONArray result=new JSONArray();for(Iterator<String> it=catalog.keys();it.hasNext();){String model=it.next();if(present(model))result.put(model);}return result.toString();
     }
     private void check(Job job) throws IOException {if(job.cancelled)throw new IOException("Transcription cancelled. Your audio is saved.");}
-    private void verify(File file,JSONObject expected) throws Exception {
-        if(file.length()!=expected.getLong("size"))throw new IOException("Incomplete speech model download. Tap Download to resume.");
+    private void verify(File file,JSONObject expected,boolean installed) throws Exception {
+        if(file.length()!=(installed ? installedSize(expected) : expected.getLong("size")))throw new IOException("Incomplete speech model download. Tap Download to resume.");
         if(!"sha256".equals(expected.getString("checksum_type")))throw new IOException("Unsupported model checksum.");
         String actual;try(InputStream in=new FileInputStream(file)){actual=ModelIntegrity.sha256(in);}
-        if(!actual.equals(expected.getString("checksum")))throw new IOException("The model download is damaged. Tap Download to retry.");
+        if(!actual.equals(expected.getString(installed && expected.has("unpacked_size") ? "unpacked_checksum" : "checksum")))throw new IOException("The model download is damaged. Tap Download to retry.");
     }
 
     private void download(Job job) throws Exception {
@@ -76,14 +88,14 @@ final class NativeSpeech {
         long done=0;
         for(int i=0;i<files.length();i++) {
             check(job);JSONObject f=files.getJSONObject(i);String name=f.getString("name");job.file=name;
-            File target=ModelFiles.resolve(root,name),part=ModelFiles.resolve(root,name+".part");long size=f.getLong("size");
+            File target=installedFile(root,f),part=ModelFiles.resolve(root,name+".part");long size=f.getLong("size");
             if(!target.getParentFile().isDirectory()&&!target.getParentFile().mkdirs())throw new IOException("Cannot create model folder.");
             if(target.isFile()) {
-                try{verify(target,f);done+=size;job.loadedBytes=done;continue;}
+                try{verify(target,f,true);done+=size;job.loadedBytes=done;continue;}
                 catch(IOException invalid){if(!target.delete())throw invalid;}
             }
             long offset=part.length();if(offset>size){if(!part.delete())throw new IOException("Cannot reset incomplete download.");offset=0;}
-            if(root.getUsableSpace()<size-offset+16L*1024*1024)throw new IOException("Not enough free storage for this model.");
+            if(root.getUsableSpace()<size-offset+f.optLong("unpacked_size",0)+16L*1024*1024)throw new IOException("Not enough free storage for this model.");
             URL url=new URL(f.getString("url"));
             if(!"https".equals(url.getProtocol())||!"huggingface.co".equals(url.getHost()))throw new IOException("Invalid model source.");
             if(offset<size) {
@@ -101,18 +113,23 @@ final class NativeSpeech {
                     }
                 }finally{connection.disconnect();}
             }
-            try{verify(part,f);}catch(IOException invalid){part.delete();throw invalid;}
-            if(!part.renameTo(target))throw new IOException("Could not finish saving the speech model.");
+            try{verify(part,f,false);}catch(IOException invalid){part.delete();throw invalid;}
+            if(f.has("unpacked_size")) {
+                job.file="Unpacking "+name;
+                ModelArchive.unpack(part,target,installedSize(f),f.getString("unpacked_checksum"),()->check(job));
+                java.nio.file.Files.deleteIfExists(part.toPath());
+            } else if(!part.renameTo(target))throw new IOException("Could not finish saving the speech model.");
             done+=size;job.loadedBytes=done;
         }
         check(job);try(FileOutputStream out=new FileOutputStream(new File(root,"verified-v1"))){out.write(1);out.getFD().sync();}
     }
     private void load(String model,RecognitionOptions options) throws Exception {
-        if(model.equals(loaded)&&options.signature().equals(loadedOptions)&&(parakeet!=null||nemotron!=null))return;
+        if(model.equals(loaded)&&options.signature().equals(loadedOptions)&&(parakeet!=null||nemotron!=null||tiny!=null))return;
         if(!isSpeechModel(model))throw new IOException("Choose a speech recognition model.");
         if(!present(model))throw new IOException("Download this speech model inside Murmur first.");
         releaseRecognizer();
         if(SpeechModels.isParakeet(model))parakeet=new ParakeetRecognizer(context,directory(model),options);
+        else if ("tinyasr".equals(model)) tiny=new TinyAsrRecognizer(directory(model),spec(model).getInt("version"),options);
         else nemotron=new NemotronRecognizer(directory(model));
         loaded=model;loadedOptions=options.signature();
     }
@@ -120,6 +137,7 @@ final class NativeSpeech {
     private void releaseRecognizer(){
         if(parakeet!=null){parakeet.close();parakeet=null;}
         if(nemotron!=null){nemotron.close();nemotron=null;}
+        if(tiny!=null){tiny.close();tiny=null;}
         loaded="";
         loadedOptions="";
     }
@@ -170,46 +188,67 @@ final class NativeSpeech {
         });return job.id;
     }
     private void runAudio(Job job) {
-        try { check(job);load(job.model,job.options);check(job);if(nemotron!=null)runNemotron(job);else runParakeet(job); }
-        catch(Exception | LinkageError | OutOfMemoryError e){fail(job,e);}
-        // Release recognition memory after each session; saved audio remains on disk.
+        try {
+            check(job);
+            load(job.model, job.options);
+            check(job);
+            AudioJournal journal = RecordingService.journal(context);
+            int rate = Integer.parseInt(journal.info(job.audioId).getProperty("sampleRate", "16000"));
+            File file = journal.file(job.audioId);
+            if (tiny != null) {
+                tiny.begin(job.language, rate, () -> check(job));
+                readAudio(job, file, tiny::accept);
+                job.text = tiny.finish();
+            } else if (nemotron != null) {
+                nemotron.begin(job.model.equals("nemotron-en") ? "en-US" : job.language);
+                readAudio(job, file, samples -> nemotron.accept(samples, rate));
+                job.text = nemotron.finish().trim();
+            } else {
+                StringBuilder result = new StringBuilder();
+                SpeechSegments segments = new SpeechSegments(rate, (samples, overlap) -> {
+                    check(job);
+                    String text = parakeet.recognize(samples, rate);
+                    check(job);
+                    if (!text.isBlank()) {
+                        String combined = SpeechSegments.join(result.toString(), text, overlap);
+                        result.setLength(0);
+                        result.append(combined);
+                    }
+                });
+                readAudio(job, file, segments::accept);
+                segments.finish();
+                job.text = result.toString().trim();
+            }
+            check(job);
+            if (job.text.isEmpty()) throw new IOException("No words recognized. Your recording is saved in History.");
+            job.state = "done";
+        } catch(Exception | LinkageError | OutOfMemoryError e){fail(job,e);}
         finally{releaseRecognizer();}
     }
-    private void runNemotron(Job job) throws Exception {
-        AudioJournal journal=RecordingService.journal(context);int rate=Integer.parseInt(journal.info(job.audioId).getProperty("sampleRate","16000"));
-        nemotron.begin(job.model.equals("nemotron-en")?"en-US":job.language);
-        try(RandomAccessFile input=new RandomAccessFile(journal.file(job.audioId),"r")) {
-            byte[] bytes=new byte[8192];
-            while(true){
-                check(job);long available=(input.length()-input.getFilePointer())&~1L;
-                if(available==0){if(!RecordingService.isClipRecording(job.audioId))break;Thread.sleep(20);continue;}
-                int n=input.read(bytes,0,(int)Math.min(bytes.length,available));if(n<2)continue;
-                float[] samples=new float[n/2];for(int i=0;i<samples.length;i++)samples[i]=(short)((bytes[i*2]&255)|(bytes[i*2+1]<<8))/32768f;
-                nemotron.accept(samples,rate);job.loadedBytes=input.getFilePointer();
+    private interface AudioSink { void accept(float[] samples) throws Exception; }
+    private void readAudio(Job job, File file, AudioSink sink) throws Exception {
+        try (RandomAccessFile input = new RandomAccessFile(file,"r")) {
+            byte[] bytes = new byte[8192];
+            while (true) {
+                check(job);
+                // Check capture first so a final write cannot race the end-of-file check.
+                boolean recording = RecordingService.isClipRecording(job.audioId);
+                long available = (input.length() - input.getFilePointer()) & ~1L;
+                if (available <= 0) {
+                    if (!recording) break;
+                    Thread.sleep(20);
+                    continue;
+                }
+                int n = (int)Math.min(bytes.length, available);
+                input.readFully(bytes, 0, n);
+                float[] samples = new float[n/2];
+                for (int i=0; i<samples.length; i++)
+                    samples[i] = (short)((bytes[i*2]&255) | (bytes[i*2+1]<<8)) / 32768f;
+                sink.accept(samples);
+                job.loadedBytes = input.getFilePointer();
             }
         }
-        check(job);job.text=nemotron.finish().trim();check(job);
-        if(job.text.isEmpty())throw new IOException("No words recognized. Your recording is saved in History.");job.state="done";
-    }
-    private void runParakeet(Job job) throws Exception {
-        AudioJournal journal=RecordingService.journal(context);int rate=Integer.parseInt(journal.info(job.audioId).getProperty("sampleRate","16000"));
-        StringBuilder result=new StringBuilder();
-        SpeechSegments segments=new SpeechSegments(rate,(samples,overlap)->{
-            check(job);String text=parakeet.recognize(samples,rate);check(job);
-            if(!text.isBlank()){String combined=SpeechSegments.join(result.toString(),text,overlap);result.setLength(0);result.append(combined);}
-        });
-        try(RandomAccessFile input=new RandomAccessFile(journal.file(job.audioId),"r")) {
-            byte[] bytes=new byte[8192];
-            while(true){
-                check(job);long available=(input.length()-input.getFilePointer())&~1L;
-                if(available==0){if(!RecordingService.isClipRecording(job.audioId))break;Thread.sleep(20);continue;}
-                int n=input.read(bytes,0,(int)Math.min(bytes.length,available));if(n<2)continue;
-                float[] samples=new float[n/2];for(int i=0;i<samples.length;i++)samples[i]=(short)((bytes[i*2]&255)|(bytes[i*2+1]<<8))/32768f;
-                segments.accept(samples);job.loadedBytes=input.getFilePointer();
-            }
-        }
-        segments.finish();check(job);job.text=result.toString().trim();
-        if(job.text.isEmpty())throw new IOException("No words recognized. Your recording is saved in History.");job.state="done";
+        check(job);
     }
     private void fail(Job job,Throwable e){job.error=job.cancelled?"Transcription cancelled. Your audio is saved.":e.getMessage()==null?"Native transcription failed. Your audio is saved.":e.getMessage();job.state="error";}
     String status(String id){Job job=jobs.get(id);return job==null?"{\"state\":\"error\",\"error\":\"Speech job was interrupted. Your audio is saved.\"}":job.json();}

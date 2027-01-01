@@ -6,7 +6,8 @@ A small floating control appears when you focus a supported text field. Tap to s
 
 MAKE YOUR WORDS YOUR OWN
 • Parakeet Ultra and original Parakeet offline recognition with punctuation and capitalisation.
-• Accurate recognition uses a wider word search when you have personal dictionary terms. Without saved terms, or in Fast mode, it retains the original decoder.
+• Optional 39 MB TinyASR pack for English, Russian and Ukrainian.
+• Accurate mode can use personal vocabulary hints with Parakeet and TinyASR.
 • British English spelling, personal words and short phrase corrections.
 • Lightweight Smart cleanup, spoken punctuation and numbered lists.
 • Optional downloaded AI writing, tone and writing profiles.
@@ -23,7 +24,7 @@ Local speech runs on your phone after its model download. Optional cloud speech 
 BUILT FOR ANDROID
 Use the compact floating control with your current keyboard. Move it, adjust its transparency or drag it to the pause area for ten minutes. Recording and processing keep the phone awake only while active.
 
-Requirements: Android 8 or newer and a 64-bit ARM phone. For local speech, start with 8 GB RAM and 1.5 GB free storage for one speech model. Optional local AI writing has a 12 GB RAM recommendation. These are practical recommendations, not certified minimums; accuracy and speed depend on speech, noise, recording length and hardware. Additional models and recordings need more space.
+Requirements: Android 8 or newer and a 64-bit ARM phone. For Parakeet or Nemotron, start with 8 GB RAM and 1.5 GB free storage for one speech model. Optional local AI writing has a 12 GB RAM recommendation. These are practical recommendations, not certified minimums; accuracy and speed depend on speech, noise, recording length and hardware. Additional models and recordings need more space.
 
 PERMISSIONS
 Microphone access records speech after you start dictating. The optional Accessibility service finds focused fields, inserts text and can learn corrections to recent dictations after an in-app disclosure and consent. Password fields are excluded. Android shows an active-session notification for background recording and processing. Some protected apps or editors restrict insertion or overlays.

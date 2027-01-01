@@ -7,6 +7,6 @@ final class SpeechModels {
         return "parakeet-ultra".equals(model) || "parakeet-v3".equals(model);
     }
     static boolean isSupported(String model) {
-        return isParakeet(model) || "nemotron-multilingual".equals(model) || "nemotron-en".equals(model);
+        return isParakeet(model) || "tinyasr".equals(model) || "nemotron-multilingual".equals(model) || "nemotron-en".equals(model);
     }
 }

@@ -12,7 +12,7 @@ const models = await moduleFromTypescript('../src/types.ts');
 const { assessDevice } = await moduleFromTypescript('../src/device.ts');
 
 test('new installations recommend Ultra and retain the original and experimental options', () => {
-  assert.deepEqual(models.speechModelOptions(), ['parakeet-ultra', 'parakeet-v3', 'nemotron-multilingual', 'nemotron-en']);
+  assert.deepEqual(models.speechModelOptions(), ['parakeet-ultra', 'parakeet-v3', 'tinyasr', 'nemotron-multilingual', 'nemotron-en']);
   assert.deepEqual(models.editingModelOptions(), ['qwen3-native']);
   assert.equal(models.defaults.localModel, 'parakeet-ultra');
   assert.equal(models.normalizeSettings().localModel, 'parakeet-ultra');
@@ -82,4 +82,13 @@ test('hardware recommendations do not block compatible phones and account for re
   assert.equal(assessDevice({ sdk: 35, arm64: true, ramBytes: 7.1 * GiB }, false).recommendedRam, true);
   assert.equal(assessDevice({ sdk: 35, arm64: true, ramBytes: 7.1 * GiB }, true).recommendedRam, false);
   assert.equal(assessDevice({ sdk: 32, arm64: true, ramBytes: 7.1 * GiB }, false).modernEditorSupport, false);
+});
+
+test('TinyASR limits detection to the English pack and retains British English preferences', () => {
+  assert.deepEqual(models.languageOptions('local', 'tinyasr').map(([code]) => code), ['auto', 'en', 'en-GB', 'ru', 'uk']);
+  for (const language of ['en-GB', 'ru', 'uk', 'auto']) {
+    assert.equal(models.normalizeSettings({localModel:'tinyasr', language}).language, language);
+  }
+  assert.equal(models.normalizeSettings({localModel:'tinyasr', language:'fr'}).language, 'auto');
+  assert.equal(models.normalizeSettings({provider:'custom', localModel:'tinyasr', language:'fr'}).language, 'fr');
 });

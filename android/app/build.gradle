@@ -2,8 +2,9 @@ plugins { id 'com.android.application' }
 android {
     namespace 'app.murmur.mobile'
     compileSdk 36
+    ndkVersion "28.2.13676358"
     defaultConfig {
-        applicationId 'app.murmur.mobile'; minSdk 26; targetSdk 36; versionCode 11; versionName '0.10.1'
+        applicationId 'app.murmur.mobile'; minSdk 26; targetSdk 36; versionCode 12; versionName '0.11.0'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         ndk { abiFilters 'arm64-v8a' }
     }
@@ -19,13 +20,22 @@ android {
         }
     }
     buildTypes {
-        debug { debuggable true; versionNameSuffix '-test' }
+        debug {
+            debuggable true
+            versionNameSuffix '-test'
+            if (project.hasProperty('sideBySide')) {
+                applicationIdSuffix '.trial'
+            }
+        }
         release { minifyEnabled false; debuggable false; if(signingConfigs.findByName('upload'))signingConfig signingConfigs.upload }
     }
     // Android extracts these 16 KB-aligned libraries during installation.
     // Compressing them keeps the test APK small without changing inference.
     packaging { jniLibs { useLegacyPackaging = true } }
     sourceSets {
+        if (project.hasProperty('sideBySide')) debug.res.srcDir 'src/trial/res'
+        main.jniLibs.srcDir layout.buildDirectory.dir('tinyasr/jniLibs')
+        main.assets.srcDir layout.buildDirectory.dir('tinyasr/assets')
         main.jniLibs.srcDir layout.buildDirectory.dir('nemotron/jniLibs')
         main.assets.srcDir layout.buildDirectory.dir('nemotron/assets')
         // Run the pure Java regressions on-device too (including Linux symlink safety).
@@ -35,7 +45,7 @@ android {
 }
 def buildNemotron = tasks.register('buildNemotronRuntime', Exec) {
     inputs.file rootProject.file('../scripts/build-nemotron.mjs')
-    inputs.dir file('src/main/cpp')
+    inputs.files file('src/main/cpp/nemotron-jni.cpp'), file('src/main/cpp/nemo-android.cmake')
     inputs.file rootProject.file('../MODEL-NOTICES.md')
     inputs.file rootProject.file('../LICENSE')
     outputs.dir layout.buildDirectory.dir('nemotron/jniLibs')
@@ -46,7 +56,18 @@ def buildNemotron = tasks.register('buildNemotronRuntime', Exec) {
             android.sdkDirectory.absolutePath, layout.buildDirectory.dir('nemotron').get().asFile.absolutePath
     }
 }
-tasks.named('preBuild').configure { dependsOn(buildNemotron) }
+def buildTinyAsr = tasks.register('buildTinyAsrRuntime', Exec) {
+    inputs.file rootProject.file('../scripts/build-tinyasr.mjs')
+    inputs.file file('src/main/cpp/tinyasr-jni.c')
+    outputs.dir layout.buildDirectory.dir('tinyasr/jniLibs')
+    outputs.dir layout.buildDirectory.dir('tinyasr/assets')
+    workingDir rootProject.file('..')
+    doFirst {
+        commandLine 'node', rootProject.file('../scripts/build-tinyasr.mjs').absolutePath,
+            android.sdkDirectory.absolutePath, layout.buildDirectory.dir('tinyasr').get().asFile.absolutePath
+    }
+}
+tasks.named('preBuild').configure { dependsOn(buildNemotron, buildTinyAsr) }
 def sherpaRuntime = layout.buildDirectory.file('native-runtime/sherpa-onnx-1.13.8.aar').get().asFile
 def sherpaChecksum = 'b22c3fc1b6a45666d28892bb2f7694beeb77a8362d7ebd77c1a5431ec9435471'
 def digestFile = { File file ->

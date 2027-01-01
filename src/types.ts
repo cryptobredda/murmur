@@ -1,7 +1,7 @@
 export type View = "dictate" | "history" | "dictionary" | "models" | "settings";
 export type Provider = "local" | "openai" | "groq" | "custom";
 export type Style = "natural" | "polished" | "verbatim";
-export type LocalModel = "parakeet-ultra" | "parakeet-v3" | "nemotron-multilingual" | "nemotron-en";
+export type LocalModel = "parakeet-ultra" | "parakeet-v3" | "tinyasr" | "nemotron-multilingual" | "nemotron-en";
 export type VoiceModel = "none" | "piper-alba";
 export type EditingModel = "qwen3-native";
 export type EditingProvider = "basic" | "local" | "openai" | "groq" | "custom";
@@ -168,6 +168,10 @@ export const models = {
     name: "Parakeet TDT v3", repo: "parakeet-v3", engine: "native", languages: "25 European languages",
     size: "670 MB", description: "The original Parakeet model. Keep using your existing download, or compare it with Ultra on the same saved recording.", label: "Original",
   },
+  tinyasr: {
+    name: "TinyASR", repo: "tinyasr", engine: "native", languages: "English, Russian, Ukrainian",
+    size: "39 MB", description: "Telegram’s compact offline model. Detects one of these three languages per recording. For British English, choose English (UK) in Settings.", label: "Experimental",
+  },
   "nemotron-multilingual": {
     name: "Nemotron 3.5 Streaming", repo: "nemotron-multilingual", engine: "native", languages: "28 languages · 32 supported locales",
     size: "742 MB", description: "600M-parameter multilingual streaming recognition. Processes audio while you speak. Experimental on Android; compare with your saved recordings.", label: "Experimental",
@@ -180,6 +184,7 @@ export const models = {
 export function speechModelOptions() { return Object.keys(models) as LocalModel[]; }
 export function supportsSpeechLanguage(model: LocalModel, language: string) {
   if(language === "auto") return true;
+  if(model === "tinyasr") return ["en", "en-GB", "ru", "uk"].includes(language);
   if(model === "nemotron-en") return language === "en";
   if((model === "parakeet-v3" || model === "parakeet-ultra") && language === "en-GB")return true;
   if(model === "nemotron-multilingual" && ["en-GB","es-US","fr-CA","pt-PT"].includes(language))return true;

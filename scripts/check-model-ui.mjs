@@ -37,6 +37,14 @@ try{
   });
   const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin);await page.getByRole('heading',{name:'Your voice. Ready to go.'}).waitFor();
+  await page.getByLabel('Setup language').selectOption('en-GB');
+  await page.getByRole('button',{name:'Let’s set it up'}).click();
+  await page.locator('.setup-model').filter({hasText:'TinyASR'}).getByRole('radio').check();
+  await page.getByRole('button',{name:'Download TinyASR'}).click();
+  await page.getByRole('button',{name:'Speech model downloaded and ready'}).waitFor();
+  assert.equal(await page.evaluate(()=>window.modelUiFixture.language),'en-GB');
+  assert.equal(await page.evaluate(()=>window.modelUiFixture.model),'tinyasr');
+  await page.evaluate(()=>localStorage.removeItem('fixture-cache'));
   await page.evaluate(()=>new Promise((resolve,reject)=>{
     const request=indexedDB.open('murmur-local');request.onerror=()=>reject(request.error);request.onsuccess=()=>{
       const db=request.result,tx=db.transaction(['settings','history','words'],'readwrite');
@@ -48,7 +56,7 @@ try{
   }));
   await page.reload();await page.getByRole('button',{name:'Start dictating',exact:true}).waitFor();
   await page.getByRole('button',{name:'Models',exact:true}).first().click();
-  assert.equal(await page.locator('.model-card').count(),4);
+  assert.equal(await page.locator('.model-card').count(),5);
   assert.ok(await page.locator('#model-parakeet-v3').isChecked(),'An existing tester retains the current model.');
   const original=page.locator('.model-card').filter({has:page.locator('#model-parakeet-v3')});
   await original.getByRole('button',{name:'Ready',exact:true}).waitFor();
@@ -90,6 +98,14 @@ try{
   assert.ok(await page.locator('#model-parakeet-v3').isChecked());
   await page.locator('#model-parakeet-ultra').click();await ultra.getByRole('button',{name:'Ready',exact:true}).waitFor();
   assert.ok(await page.locator('#model-parakeet-ultra').isChecked());
+  const tiny=page.locator('.model-card').filter({has:page.locator('#model-tinyasr')});
+  assert.match(await tiny.innerText(), /39 MB/);
+  await tiny.getByRole('button',{name:'Download and use',exact:true}).click();
+  await tiny.getByRole('button',{name:'Ready',exact:true}).waitFor();
+  await page.reload();await page.getByRole('button',{name:'Models',exact:true}).first().click();
+  assert.ok(await page.locator('#model-tinyasr').isChecked(),'TinyASR selection survives restarting.');
+  await tiny.getByRole('button',{name:'Ready',exact:true}).waitFor();
+  assert.ok(await page.evaluate(()=>window.modelUiFixture.cache.includes('parakeet-ultra')));
   const multilingual=page.locator('.model-card').filter({has:page.locator('#model-nemotron-multilingual')});
   await multilingual.getByRole('button',{name:'Download and use',exact:true}).click();
   await multilingual.getByRole('button',{name:'Ready',exact:true}).waitFor();
@@ -99,10 +115,10 @@ try{
   const comparison=page.locator('.model-trials');await comparison.locator('summary').first().click();
   await comparison.getByRole('textbox').fill('one two three');await comparison.getByRole('button',{name:'Run comparison'}).click();
   await comparison.getByRole('button',{name:'Export results'}).waitFor();
-  assert.equal(await comparison.locator('tbody tr').count(),3);assert.ok((await comparison.innerText()).includes('33.3%'));
+  assert.equal(await comparison.locator('tbody tr').count(),4);assert.ok((await comparison.innerText()).includes('33.3%'));
   await comparison.getByRole('button',{name:'Export results'}).click();
   const exported=await page.evaluate(()=>window.modelUiFixture.exports[0].body);
-  assert.equal(exported.results.length,3);assert.equal(exported.writingApplied,false);assert.equal(exported.source.audioSeconds,11);
+  assert.deepEqual(exported.results.map(result=>result.model),['parakeet-ultra','parakeet-v3','tinyasr','nemotron-multilingual']);assert.equal(exported.writingApplied,false);assert.equal(exported.source.audioSeconds,11);
   assert.equal(exported.results.at(-1).wer.edits,1);assert.equal(exported.device.model,'Fictional UI fixture');
   await page.evaluate(()=>{window.modelUiFixture.stall=true;});await comparison.getByRole('button',{name:'Run comparison'}).click();
   await comparison.getByRole('button',{name:'Cancel',exact:true}).click();await comparison.getByRole('button',{name:'Run comparison'}).waitFor();
@@ -127,5 +143,5 @@ try{
   await page.getByLabel('Recognition accuracy',{exact:true}).selectOption('accurate');
   await page.getByLabel('English spelling',{exact:true}).selectOption('en-GB');
   assert.ok(await page.getByRole('link',{name:'info@zyralabs.xyz',exact:true}).count());
-  assert.deepEqual(errors,[]);console.log('Model UI checks passed: Ultra upgrade, cancelled/failed downloads preserve the selected model, persisted selection/settings and history, dictionary hints, comparison/export, cancel/wake release, optional voice and readback. Fictional bridge data; no phone benchmarks.');
+  assert.deepEqual(errors,[]);console.log('Model UI checks passed: Ultra upgrade, TinyASR selection and comparison, cancelled/failed downloads preserve the selected model, persisted selection/settings and history, dictionary hints, comparison/export, cancel/wake release, optional voice and readback. Fictional bridge data; no phone benchmarks.');
 }finally{await browser?.close();preview.kill('SIGTERM');}

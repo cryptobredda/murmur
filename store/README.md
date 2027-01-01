@@ -10,7 +10,7 @@ Android is prepared as a release candidate. The maintainer owns signing, physica
 - `google-play/metadata/en-GB/images/`: 512×512 opaque icon, 1024×500 feature graphic and five 1080×1920 phone listing images.
 - `source-screens/`: production UI renders with fictional data used for the listing pictures. Floating imagery is a control preview. These pictures demonstrate app UI and are not device-performance evidence.
 - [Privacy policy](privacy-policy.md), [Data safety worksheet](google-play/data-safety.md), [permission declarations](google-play/permissions.md), [reviewer instructions](google-play/reviewer-instructions.md).
-- [Signing and publication](SIGNING.md). The test APK uses the existing debug certificate. The review AAB is unsigned; build/sign with your own upload key for Play Console.
+- [Signing and publication](SIGNING.md). The optional side-by-side test APK uses the build machine’s debug certificate. The review AAB is unsigned; build/sign with your own upload key for Play Console.
 
 The app targets **API 36**, as required for new submissions from 31 August 2026. New native libraries retain 16 KB alignment. Check the final signed bundle and every dependency before submission. No production signing keys or passwords are included in Git.
 
